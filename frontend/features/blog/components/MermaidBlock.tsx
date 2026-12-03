@@ -15,7 +15,7 @@ interface MermaidBlockProps {
 export default function MermaidBlock({ source, children }: MermaidBlockProps) {
   const id = useId()
   const [validation, setValidation] = useState<{ source: string; valid: boolean } | null>(null)
-  const [mode, setMode] = useState<'code' | 'diagram'>('code')
+  const [mode, setMode] = useState<'code' | 'diagram'>('diagram')
   const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
