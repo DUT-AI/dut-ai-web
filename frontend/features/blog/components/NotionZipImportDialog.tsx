@@ -19,14 +19,16 @@ interface NotionZipImportDialogProps {
   isOpen: boolean
   onClose: () => void
   onImportSuccess: (payload: NotionImportSuccessPayload) => void
+  isOverwriteMode?: boolean
 }
 
-const MAX_ZIP_BYTES = 50 * 1024 * 1024 // 50MB
+const MAX_ZIP_BYTES = 100 * 1024 * 1024 // 100MB
 
 export default function NotionZipImportDialog({
   isOpen,
   onClose,
   onImportSuccess,
+  isOverwriteMode = false,
 }: NotionZipImportDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -62,7 +64,7 @@ export default function NotionZipImportDialog({
     }
 
     if (selectedFile.size > MAX_ZIP_BYTES) {
-      setErrorMessage('Dung lượng tệp ZIP vượt quá 50 MB. Vui lòng kiểm tra lại.')
+      setErrorMessage('Dung lượng tệp ZIP vượt quá 100 MB. Vui lòng kiểm tra lại.')
       return
     }
 
@@ -119,12 +121,18 @@ export default function NotionZipImportDialog({
         throw new Error(data.error || 'Quá trình nhập từ ZIP Notion thất bại.')
       }
 
-      toast.success(`Đã nhập thành công bài viết "${data.title}" với ${data.imagesCount} hình ảnh!`)
+      toast.success(
+        isOverwriteMode
+          ? `Đã ghi đè nội dung từ Notion với ${data.imagesCount} hình ảnh! Nhấn "Cập nhật bài viết" để lưu.`
+          : `Đã nhập thành công bài viết "${data.title}" với ${data.imagesCount} hình ảnh!`
+      )
 
       if (data.warnings && data.warnings.length > 0) {
-        data.warnings.forEach((warn: string) => {
-          toast.warning(warn)
-        })
+        data.warnings
+          .filter((warn: string) => !(isOverwriteMode && warn.includes('đã tồn tại')))
+          .forEach((warn: string) => {
+            toast.warning(warn)
+          })
       }
 
       onImportSuccess({
@@ -186,7 +194,11 @@ export default function NotionZipImportDialog({
                     className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white"
                   >
                     <FileArchive className="text-primary-500 h-5 w-5" />
-                    <span>Nhập bài viết từ file ZIP Notion</span>
+                    <span>
+                      {isOverwriteMode
+                        ? 'Ghi đè nội dung từ file ZIP Notion'
+                        : 'Nhập bài viết từ file ZIP Notion'}
+                    </span>
                   </DialogTitle>
                   <button
                     type="button"
@@ -201,9 +213,20 @@ export default function NotionZipImportDialog({
                 <div className="mt-5 space-y-4">
                   <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                     Tải lên gói xuất <strong>Markdown & CSV</strong> từ Notion. Hệ thống sẽ tự động
-                    trích xuất tiêu đề, slug, tóm tắt, tải toàn bộ hình ảnh lên MinIO và thay thế
-                    đường dẫn tương ứng trong bài viết.
+                    trích xuất nội dung, tải toàn bộ hình ảnh lên MinIO và thay thế đường dẫn tương
+                    ứng trong bài viết.
                   </p>
+
+                  {isOverwriteMode && (
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-50/80 p-3.5 text-xs font-medium text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>
+                        Nội dung Markdown hiện tại của bài viết sẽ bị <strong>ghi đè</strong> sau
+                        khi tải lên. Tiêu đề, đường dẫn (slug) và tóm tắt hiện tại vẫn được giữ
+                        nguyên.
+                      </span>
+                    </div>
+                  )}
 
                   {/* Dropzone */}
                   {!file ? (
@@ -236,7 +259,7 @@ export default function NotionZipImportDialog({
                           </span>
                         </p>
                         <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                          Hỗ trợ tệp ZIP xuất từ Notion (Tối đa 50 MB)
+                          Hỗ trợ tệp ZIP xuất từ Notion (Tối đa 100 MB)
                         </p>
                       </div>
                     </div>
@@ -311,7 +334,7 @@ export default function NotionZipImportDialog({
                     ) : (
                       <>
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Bắt đầu nhập</span>
+                        <span>{isOverwriteMode ? 'Ghi đè nội dung' : 'Bắt đầu nhập'}</span>
                       </>
                     )}
                   </Button>

@@ -29,14 +29,38 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Components } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeSlug from 'rehype-slug'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css'
+import Link from '@/components/common/Link'
+import TableWrapper from './TableWrapper'
+import Pre from './Pre'
 import MermaidBlock from './MermaidBlock'
 import rehypeMermaid from '../lib/rehype-mermaid'
 
+const previewRemarkPlugins = [remarkGfm, remarkMath]
+const previewRehypePlugins = [rehypeSlug, rehypeKatex, rehypeMermaid]
+
 const previewComponents = {
+  a: ({ href, children, ...props }: any) => {
+    const isExternal = href?.startsWith('http')
+    return (
+      <Link
+        href={href || '#'}
+        className="text-primary-500 font-medium no-underline hover:underline"
+        {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        {...props}
+      >
+        {children}
+      </Link>
+    )
+  },
+  table: ({ children }: any) => <TableWrapper>{children}</TableWrapper>,
+  pre: ({ node: _node, ...props }: any) => <Pre {...props} />,
   'mermaid-block': MermaidBlock,
 } as Components
-
-const previewRehypePlugins = [rehypeMermaid]
 
 interface MarkdownEditorProps {
   value: string
@@ -386,7 +410,11 @@ export default function MarkdownEditor({
             </div>
             {value.trim() ? (
               <div className="prose dark:prose-invert prose-sm sm:prose-base max-w-none leading-relaxed break-words">
-                <ReactMarkdown rehypePlugins={previewRehypePlugins} components={previewComponents}>
+                <ReactMarkdown
+                  remarkPlugins={previewRemarkPlugins}
+                  rehypePlugins={previewRehypePlugins}
+                  components={previewComponents}
+                >
                   {value}
                 </ReactMarkdown>
               </div>

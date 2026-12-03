@@ -72,10 +72,14 @@ export default function BlogForm({ initialBlog, authors, keywords }: BlogFormPro
     }
   }, [previewObjectUrl])
 
+  const isEditing = Boolean(initialBlog)
+
   const handleNotionImportSuccess = (payload: NotionImportSuccessPayload) => {
-    setValue('title', payload.title, { shouldValidate: true })
-    setValue('slug', payload.slug, { shouldValidate: true })
-    if (payload.summary) setValue('summary', payload.summary)
+    if (!isEditing) {
+      setValue('title', payload.title, { shouldValidate: true })
+      setValue('slug', payload.slug, { shouldValidate: true })
+      if (payload.summary) setValue('summary', payload.summary)
+    }
     setValue('content', payload.content, { shouldValidate: true })
   }
 
@@ -183,17 +187,15 @@ export default function BlogForm({ initialBlog, authors, keywords }: BlogFormPro
         </Link>
 
         <div className="flex items-center gap-3">
-          {!initialBlog && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsNotionImportOpen(true)}
-              className="border-primary-500/30 text-primary-600 hover:bg-primary-50 dark:border-primary-400/30 dark:text-primary-400 dark:hover:bg-primary-950/30 gap-2 text-xs font-semibold sm:text-sm"
-            >
-              <FileArchive className="h-4 w-4" />
-              <span>Nhập từ ZIP Notion</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsNotionImportOpen(true)}
+            className="border-primary-500/30 text-primary-600 hover:bg-primary-50 dark:border-primary-400/30 dark:text-primary-400 dark:hover:bg-primary-950/30 gap-2 text-xs font-semibold sm:text-sm"
+          >
+            <FileArchive className="h-4 w-4" />
+            <span>{isEditing ? 'Ghi đè từ ZIP Notion' : 'Nhập từ ZIP Notion'}</span>
+          </Button>
 
           <Button type="submit" disabled={isPending} className="gap-2 px-6">
             {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -339,6 +341,7 @@ export default function BlogForm({ initialBlog, authors, keywords }: BlogFormPro
         isOpen={isNotionImportOpen}
         onClose={() => setIsNotionImportOpen(false)}
         onImportSuccess={handleNotionImportSuccess}
+        isOverwriteMode={isEditing}
       />
     </form>
   )

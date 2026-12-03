@@ -79,6 +79,9 @@ module.exports = () => {
     allowedDevOrigins,
     reactStrictMode: true,
     trailingSlash: false,
+    experimental: {
+      proxyClientMaxBodySize: '105mb',
+    },
     turbopack: {
       root: process.cwd(),
       rules: {

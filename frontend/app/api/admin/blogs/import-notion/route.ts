@@ -6,7 +6,7 @@ import { parseNotionZip, rewriteMarkdownImageUrls } from '@/lib/notion/zip-parse
 
 export const dynamic = 'force-dynamic'
 
-const MAX_ZIP_SIZE = 50 * 1024 * 1024 // 50MB
+const MAX_ZIP_SIZE = 100 * 1024 * 1024 // 100MB
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     // Check size limit
     if (file.size > MAX_ZIP_SIZE) {
       return NextResponse.json(
-        { error: 'Dung lượng tệp ZIP vượt quá giới hạn cho phép (tối đa 50 MB).' },
+        { error: 'Dung lượng tệp ZIP vượt quá giới hạn cho phép (tối đa 100 MB).' },
         { status: 413 }
       )
     }
