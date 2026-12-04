@@ -48,22 +48,26 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // 2. Batch upload extracted image assets to MinIO (blogs/ folder)
+    // 2. Upload extracted image assets to MinIO (blogs/ folder) with bounded concurrency
     const urlMapping = new Map<string, string>()
     const uploadWarnings: string[] = []
+    const UPLOAD_CONCURRENCY = 4
 
-    const uploadPromises = parsed.images.map(async (img) => {
-      try {
-        const uploadResult = await uploadToMinIO(img.buffer, img.fileName, img.mimeType, 'blogs')
-        urlMapping.set(img.zipPath, uploadResult.url)
-        urlMapping.set(img.normalizedPath, uploadResult.url)
-      } catch (uploadErr: any) {
-        console.error(`Failed to upload ${img.fileName} to MinIO:`, uploadErr)
-        uploadWarnings.push(`Không thể tải ảnh "${img.fileName}" lên MinIO.`)
-      }
-    })
-
-    await Promise.all(uploadPromises)
+    for (let i = 0; i < parsed.images.length; i += UPLOAD_CONCURRENCY) {
+      const batch = parsed.images.slice(i, i + UPLOAD_CONCURRENCY)
+      await Promise.all(
+        batch.map(async (img) => {
+          try {
+            const uploadResult = await uploadToMinIO(img.buffer, img.fileName, img.mimeType, 'blogs')
+            urlMapping.set(img.zipPath, uploadResult.url)
+            urlMapping.set(img.normalizedPath, uploadResult.url)
+          } catch (uploadErr: any) {
+            console.error(`Failed to upload ${img.fileName} to MinIO:`, uploadErr)
+            uploadWarnings.push(`Không thể tải ảnh "${img.fileName}" lên MinIO.`)
+          }
+        })
+      )
+    }
 
     // 3. Rewrite Markdown image URLs to public MinIO URLs
     const rewrittenContent = rewriteMarkdownImageUrls(parsed.markdownContent, urlMapping)

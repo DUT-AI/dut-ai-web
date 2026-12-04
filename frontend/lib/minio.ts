@@ -15,6 +15,8 @@ function getPublicBaseUrl() {
   return (process.env.MINIO_PUBLIC_URL || fallback).replace(/\/$/, '')
 }
 
+let cachedS3Client: { key: string; client: S3Client } | null = null
+
 function getS3Client() {
   const endpoint = process.env.MINIO_ENDPOINT || 'minio.dutai.site'
   const accessKeyId = process.env.MINIO_ACCESS_KEY || ''
@@ -23,8 +25,13 @@ function getS3Client() {
 
   const protocol = secure ? 'https' : 'http'
   const fullEndpoint = endpoint.startsWith('http') ? endpoint : `${protocol}://${endpoint}`
+  const cacheKey = `${fullEndpoint}|${accessKeyId}|${secretAccessKey}`
 
-  return new S3Client({
+  if (cachedS3Client && cachedS3Client.key === cacheKey) {
+    return cachedS3Client.client
+  }
+
+  const client = new S3Client({
     endpoint: fullEndpoint,
     region: 'us-east-1',
     credentials: {
@@ -32,7 +39,36 @@ function getS3Client() {
       secretAccessKey,
     },
     forcePathStyle: true,
+    maxAttempts: 3,
   })
+
+  cachedS3Client = { key: cacheKey, client }
+  return client
+}
+
+function isRetryableUploadError(err: unknown): boolean {
+  const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
+  if (status && (status === 408 || status === 429 || status >= 500)) {
+    return true
+  }
+  const message = err instanceof Error ? err.message : String(err)
+  return /timeout|econnreset|etimedout|epipe|socket|xml parse error/i.test(message)
+}
+
+async function sendWithRetry(s3: S3Client, command: PutObjectCommand, maxAttempts = 3) {
+  let lastError: unknown
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await s3.send(command)
+    } catch (err) {
+      lastError = err
+      if (attempt === maxAttempts || !isRetryableUploadError(err)) {
+        throw err
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt))
+    }
+  }
+  throw lastError
 }
 
 export async function uploadToMinIO(
@@ -55,7 +91,7 @@ export async function uploadToMinIO(
     ContentType: contentType,
   })
 
-  await s3.send(command)
+  await sendWithRetry(s3, command)
 
   const encodedKey = key.split('/').map(encodeURIComponent).join('/')
   const publicUrl = `${getPublicBaseUrl()}/${encodeURIComponent(bucketName)}/${encodedKey}`
