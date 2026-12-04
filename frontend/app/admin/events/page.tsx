@@ -1,9 +1,7 @@
 import { getPublicEventsQuery } from '@/features/events/db/queries'
 import Link from 'next/link'
-import Image from 'next/image'
 import { Plus, Edit2, Calendar, MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import DeleteEventItemButton from './DeleteEventItemButton'
 import type { PublicEvent } from '@/features/events/db/types'
 
@@ -47,7 +45,6 @@ export default async function AdminEventsListPage() {
                 <th className="px-6 py-4">ID</th>
                 <th className="px-6 py-4">Sự kiện</th>
                 <th className="px-6 py-4">Thời gian & Địa điểm</th>
-                <th className="px-6 py-4">Tags</th>
                 <th className="px-6 py-4 text-right">Thao tác</th>
               </tr>
             </thead>
@@ -59,26 +56,13 @@ export default async function AdminEventsListPage() {
                 >
                   <td className="px-6 py-4 font-mono text-xs text-slate-400">#{event.id}</td>
                   <td className="max-w-sm px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      {event.img_url && (
-                        <div className="relative h-10 w-14 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-                          <Image
-                            src={event.img_url}
-                            alt={event.title}
-                            fill
-                            unoptimized
-                            className="object-cover"
-                          />
-                        </div>
-                      )}
-                      <div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {event.title}
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
-                          {event.summary || event.description}
-                        </p>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">
+                        {event.title}
                       </div>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
+                        {event.summary || event.description}
+                      </p>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-xs">
@@ -93,15 +77,6 @@ export default async function AdminEventsListPage() {
                           <span>{event.location}</span>
                         </div>
                       )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-wrap gap-1">
-                      {event.tags?.map((tag, idx) => (
-                        <Badge key={idx} variant="secondary" className="text-xs">
-                          {tag}
-                        </Badge>
-                      ))}
                     </div>
                   </td>
                   <td className="px-6 py-4 text-right">
@@ -121,7 +96,7 @@ export default async function AdminEventsListPage() {
 
               {loadError && (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-red-600 dark:text-red-400">
+                  <td colSpan={4} className="py-12 text-center text-red-600 dark:text-red-400">
                     Không thể tải danh sách sự kiện. Vui lòng thử lại.
                   </td>
                 </tr>
@@ -129,7 +104,7 @@ export default async function AdminEventsListPage() {
 
               {!loadError && events.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                  <td colSpan={4} className="py-12 text-center text-slate-400">
                     Chưa có sự kiện nào. Bấm &quot;Thêm sự kiện mới&quot; để tạo.
                   </td>
                 </tr>

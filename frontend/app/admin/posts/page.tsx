@@ -1,6 +1,5 @@
 import { getPostsQuery } from '@/features/events/db/queries'
 import Link from 'next/link'
-import Image from 'next/image'
 import { Plus, Edit2, Image as ImageIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DeleteEventItemButton from '../events/DeleteEventItemButton'
@@ -58,26 +57,13 @@ export default async function AdminPostsListPage() {
                 >
                   <td className="px-6 py-4 font-mono text-xs text-slate-400">#{post.id}</td>
                   <td className="max-w-sm px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      {post.img_urls && post.img_urls[0] && (
-                        <div className="relative h-10 w-14 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-                          <Image
-                            src={post.img_urls[0]}
-                            alt={post.title}
-                            fill
-                            unoptimized
-                            className="object-cover"
-                          />
-                        </div>
-                      )}
-                      <div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {post.title}
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
-                          {post.summary || post.description || post.hashtag}
-                        </p>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">
+                        {post.title}
                       </div>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
+                        {post.summary || post.description || post.hashtag}
+                      </p>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-xs font-medium text-slate-600 dark:text-slate-300">

@@ -1,11 +1,8 @@
 import { getBlogsQuery } from '@/features/blog/db/queries'
 import Link from 'next/link'
-import { Plus, Edit2, Trash2, ExternalLink, Eye, Calendar } from 'lucide-react'
+import { Plus, Edit2, Trash2, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { deleteBlogAction } from './actions'
-import Image from 'next/image'
-import { getBlogThumbnailPath } from '@/lib/blog-thumbnail-url'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,10 +37,8 @@ export default async function AdminBlogsListPage() {
             <thead className="border-b border-slate-100 bg-slate-50/75 text-xs font-bold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
               <tr>
                 <th className="px-6 py-4">ID</th>
-                <th className="px-6 py-4">Ảnh</th>
                 <th className="px-6 py-4">Tiêu đề bài viết</th>
                 <th className="px-6 py-4">Tác giả</th>
-                <th className="px-6 py-4">Từ khóa</th>
                 <th className="px-6 py-4 text-center">Lượt xem</th>
                 <th className="px-6 py-4 text-right">Thao tác</th>
               </tr>
@@ -55,17 +50,6 @@ export default async function AdminBlogsListPage() {
                   className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                 >
                   <td className="px-6 py-4 font-mono text-xs text-slate-400">#{blog.id}</td>
-                  <td className="px-6 py-4">
-                    <div className="relative aspect-[1200/630] w-24 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
-                      <Image
-                        src={blog.image_url || getBlogThumbnailPath(blog.slug || blog.id)}
-                        alt={`Ảnh bìa ${blog.title}`}
-                        fill
-                        className="object-cover"
-                        sizes="96px"
-                      />
-                    </div>
-                  </td>
                   <td className="px-6 py-4">
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       {blog.title}
@@ -84,18 +68,6 @@ export default async function AdminBlogsListPage() {
                       {blog.authors?.length === 0 && (
                         <span className="text-xs text-slate-400 italic">Chưa gán</span>
                       )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      {blog.keywords?.map((kw) => (
-                        <span
-                          key={kw.id}
-                          className="rounded-lg border border-slate-200/80 bg-slate-100/80 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200"
-                        >
-                          #{kw.keyword_name}
-                        </span>
-                      ))}
                     </div>
                   </td>
                   <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">
@@ -137,7 +109,7 @@ export default async function AdminBlogsListPage() {
 
               {blogs.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={5} className="py-12 text-center text-slate-400">
                     Chưa có bài viết blog nào. Nhấn &quot;Thêm bài viết mới&quot; để bắt đầu.
                   </td>
                 </tr>
