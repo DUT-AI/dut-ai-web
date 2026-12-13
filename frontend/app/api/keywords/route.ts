@@ -1,5 +1,5 @@
 import { getBlogKeywordsQuery } from '@/lib/db/queries'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -10,7 +10,6 @@ export async function GET() {
     const data = await getBlogKeywordsQuery()
     return jsonResponse(data)
   } catch (error) {
-    console.error('Failed to get keywords:', error)
-    return errorResponse('Failed to fetch keywords', 500)
+    return handleRouteError({ error, route: '/api/keywords' })
   }
 }

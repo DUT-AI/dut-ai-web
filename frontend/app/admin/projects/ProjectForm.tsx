@@ -8,6 +8,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Plus, Trash2, Upload, Loader2, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { saveProjectAction } from './actions'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { noticeFromActionResult, parseErrorResponse } from '@/lib/errors/client'
+import { toUserFacingNotice } from '@/lib/errors/sanitizer'
+import { ERROR_COPY } from '@/lib/errors/catalog'
 import type { Project } from '@/features/projects/db/types'
 import type { Member } from '@/features/users/db/types'
 
@@ -43,9 +47,10 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
 
   const [uploading, setUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  // Handle MinIO Upload
+  // Handle image upload
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -64,11 +69,21 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
       })
 
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Upload failed')
+      if (!res.ok) {
+        const notice = await parseErrorResponse(res)
+        setErrorMessage(notice.message)
+        setRequiresReauth(notice.category === 'AUTH_EXPIRED')
+        return
+      }
 
       setImageUrl(data.url)
-    } catch (err: any) {
-      alert(`Lỗi upload ảnh MinIO: ${err.message}`)
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: ERROR_COPY.uploadUnavailable,
+      })
+      setErrorMessage(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     } finally {
       setUploading(false)
     }
@@ -92,6 +107,7 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setErrorMessage(null)
+    setRequiresReauth(false)
 
     if (uploading) {
       setErrorMessage('Vui lòng chờ ảnh tải lên hoàn tất trước khi lưu dự án.')
@@ -106,8 +122,10 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
 
     startTransition(async () => {
       const res = await saveProjectAction(null, formData)
-      if (res?.error) {
-        setErrorMessage(res.error)
+      const notice = noticeFromActionResult(res)
+      if (notice) {
+        setErrorMessage(notice.message)
+        setRequiresReauth(notice.category === 'AUTH_EXPIRED')
       }
     })
   }
@@ -130,11 +148,7 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
         </Button>
       </div>
 
-      {errorMessage && (
-        <div className="rounded-2xl border border-red-500/20 bg-red-50/80 p-4 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-          {errorMessage}
-        </div>
-      )}
+      <ErrorNotice message={errorMessage} requiresReauth={requiresReauth} />
 
       {initialProject?.id && <input type="hidden" name="id" value={initialProject.id} />}
 
@@ -170,17 +184,17 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
           />
         </div>
 
-        {/* Image Upload (MinIO S3) */}
+        {/* Image Upload */}
         <div>
           <label className="block text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-300">
-            Ảnh đại diện dự án (MinIO S3)
+            Ảnh đại diện dự án
           </label>
           <div className="mt-2 flex flex-col gap-3 sm:flex-row">
             <Input
               name="imageUrl"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://minio.dutai.site/..."
+              placeholder="https://..."
               className="flex-1 font-mono text-xs"
             />
             <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:bg-slate-900">
@@ -189,7 +203,7 @@ export default function ProjectForm({ initialProject, allMembers }: ProjectFormP
               ) : (
                 <Upload className="h-4 w-4" />
               )}
-              <span>{uploading ? 'Đang tải lên MinIO...' : 'Upload ảnh'}</span>
+              <span>{uploading ? 'Đang tải lên...' : 'Upload ảnh'}</span>
               <input
                 type="file"
                 accept="image/*"

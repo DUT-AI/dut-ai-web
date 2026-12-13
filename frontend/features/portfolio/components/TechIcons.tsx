@@ -1,14 +1,7 @@
 import React from 'react'
 import { Code2 } from 'lucide-react'
 import { CgCPlusPlus } from 'react-icons/cg'
-import {
-  DiGit,
-  DiJava,
-  DiJavascript1,
-  DiMongodb,
-  DiNodejs,
-  DiReact,
-} from 'react-icons/di'
+import { DiGit, DiJava, DiJavascript1, DiMongodb, DiNodejs, DiReact } from 'react-icons/di'
 import {
   SiAmazonaws,
   SiAngular,
@@ -181,14 +174,14 @@ export default function TechIcon({
   // Standard Portfolio Card layout: authentic 4.5em-styled icons from my-cv
   return (
     <div
-      className={`group relative flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-blue-500/25 bg-slate-900/60 p-6 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-[1.04] hover:-translate-y-1 hover:border-blue-500/80 hover:bg-slate-800/80 hover:shadow-[0_0_25px_rgba(37,99,235,0.35)] ${className}`}
+      className={`group relative flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-blue-500/25 bg-slate-900/60 p-6 shadow-lg backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:scale-[1.04] hover:border-blue-500/80 hover:bg-slate-800/80 hover:shadow-[0_0_25px_rgba(37,99,235,0.35)] ${className}`}
     >
-      <div className="flex h-16 w-16 items-center justify-center text-5xl sm:text-6xl text-white transition-all duration-300 group-hover:scale-110 group-hover:text-blue-400">
+      <div className="flex h-16 w-16 items-center justify-center text-5xl text-white transition-all duration-300 group-hover:scale-110 group-hover:text-blue-400 sm:text-6xl">
         {getRawTechIcon(name)}
       </div>
 
       {showLabel && (
-        <span className="mt-3 text-center text-xs sm:text-sm font-semibold tracking-wide text-slate-300 transition-colors group-hover:text-white">
+        <span className="mt-3 text-center text-xs font-semibold tracking-wide text-slate-300 transition-colors group-hover:text-white sm:text-sm">
           {name}
         </span>
       )}

@@ -1,5 +1,5 @@
 import { getPublicEventsQuery } from '@/lib/db/queries'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -10,7 +10,6 @@ export async function GET() {
     const data = await getPublicEventsQuery()
     return jsonResponse(data)
   } catch (error) {
-    console.error('Failed to get public events:', error)
-    return errorResponse('Failed to fetch public events', 500)
+    return handleRouteError({ error, route: '/api/public-events' })
   }
 }

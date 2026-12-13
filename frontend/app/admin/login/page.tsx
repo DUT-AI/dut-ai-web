@@ -30,9 +30,9 @@ function LoginForm() {
   const handleManualSubmit = (formData: FormData) => {
     startTransition(async () => {
       const res = await loginAdminAction(null, formData)
-      if (res?.error) {
+      if (res && 'error' in res) {
         setState({ error: res.error })
-      } else if (res?.redirect) {
+      } else if (res && 'redirect' in res && res.redirect) {
         // Thực hiện điều hướng toàn trang để đảm bảo nạp lại phiên mới sạch sẽ, không lưu cache cũ
         window.location.assign(res.redirect)
       }

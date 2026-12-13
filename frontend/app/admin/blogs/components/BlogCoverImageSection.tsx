@@ -32,10 +32,10 @@ export default function BlogCoverImageSection({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <label className="block text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-300">
-            Ảnh bìa bài viết (MinIO S3)
+            Ảnh bìa bài viết
           </label>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Chọn ảnh bìa từ thiết bị. Ảnh sẽ được tự động tải lên MinIO S3 khi bạn bấm lưu bài viết.
+            Chọn ảnh bìa từ thiết bị. Ảnh sẽ được tự động tải lên khi bạn bấm lưu bài viết.
           </p>
         </div>
 

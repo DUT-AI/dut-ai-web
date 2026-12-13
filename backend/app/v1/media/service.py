@@ -5,10 +5,10 @@ from typing import Optional
 
 from minio import Minio
 from minio.error import S3Error
-from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
+from app.core.exceptions import AppUserError, ErrorCategory
 import json
 
 
@@ -68,11 +68,14 @@ class MinioService:
             filename_lower.endswith(ext) for ext in self.ALLOWED_IMAGE_EXTENSIONS
         )
         if not is_valid:
-            return f"File type không được hỗ trợ. Chỉ chấp nhận: {', '.join(self.ALLOWED_IMAGE_EXTENSIONS)}"
+            return (
+                "Định dạng tệp chưa được hỗ trợ. Chỉ chấp nhận: "
+                f"{', '.join(self.ALLOWED_IMAGE_EXTENSIONS)}"
+            )
 
         if file_size > self.MAX_IMAGE_SIZE:
             max_mb = self.MAX_IMAGE_SIZE / (1024 * 1024)
-            return f"File quá lớn. Giới hạn tối đa: {max_mb:.0f}MB"
+            return f"Tệp quá lớn. Giới hạn tối đa: {max_mb:.0f}MB"
 
         return None
 
@@ -96,7 +99,10 @@ class MinioService:
             return self.get_public_url(filename)
         except S3Error as e:
             logger.error(f"Failed to upload file to MinIO: {e}")
-            raise HTTPException(status_code=500, detail="Failed to upload file") from e
+            raise AppUserError(
+                "Không thể tải tệp lên lúc này. Vui lòng thử lại sau ít phút.",
+                category=ErrorCategory.SERVICE_UNAVAILABLE,
+            ) from e
 
     def get_public_url(self, filename: str) -> str:
         """Get the public URL for a file in MinIO."""

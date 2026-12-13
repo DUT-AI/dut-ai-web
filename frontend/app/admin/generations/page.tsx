@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { BookOpen, Edit2, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react'
+import { BookOpen, Edit2, Plus, UsersRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { getGenerationAlbumsQuery } from '@/features/generations/db/queries'
-import { deleteGenerationAction, syncManageUsersAction } from './actions'
+import { DeleteGenerationButton, SyncManageUsersButton } from './GenerationActions'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,11 +32,7 @@ export default async function GenerationsPage({
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <form action={syncManageUsersAction}>
-            <Button type="submit" variant="outline" className="gap-2">
-              <RefreshCw className="h-4 w-4" /> Đồng bộ user
-            </Button>
-          </form>
+          <SyncManageUsersButton />
           <Link href="/admin/generations/create">
             <Button className="gap-2">
               <Plus className="h-4 w-4" /> Tạo album
@@ -95,11 +91,7 @@ export default async function GenerationsPage({
                       <Edit2 className="h-4 w-4" /> Chỉnh sửa
                     </Button>
                   </Link>
-                  <form action={deleteGenerationAction.bind(null, album.id)}>
-                    <Button type="submit" variant="destructive" size="sm" className="gap-2">
-                      <Trash2 className="h-4 w-4" /> Xóa
-                    </Button>
-                  </form>
+                  <DeleteGenerationButton id={album.id} name={album.name} />
                 </div>
               </div>
             </article>

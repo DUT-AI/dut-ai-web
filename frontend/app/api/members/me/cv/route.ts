@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getAdminSession } from '@/lib/admin-auth'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 import { uploadToMinIO } from '@/lib/minio'
 import { upsertMemberPortfolioQuery, getUserCvByUserIdQuery } from '@/features/users/db/queries'
 
@@ -14,7 +14,10 @@ export async function POST(request: NextRequest) {
   try {
     const session = await getAdminSession()
     if (!session.authenticated || !session.user?.id) {
-      return errorResponse('Unauthorized', 401)
+      return errorResponse(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+        401
+      )
     }
 
     const userId = Number(session.user.id)
@@ -54,8 +57,7 @@ export async function POST(request: NextRequest) {
       },
     })
   } catch (error) {
-    console.error('Error uploading CV in POST /api/members/me/cv:', error)
-    return errorResponse('Không thể tải lên tệp CV. Vui lòng thử lại sau', 500)
+    return handleRouteError({ error, route: '/api/members/me/cv' })
   }
 }
 
@@ -63,7 +65,10 @@ export async function DELETE() {
   try {
     const session = await getAdminSession()
     if (!session.authenticated || !session.user?.id) {
-      return errorResponse('Unauthorized', 401)
+      return errorResponse(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+        401
+      )
     }
 
     const userId = Number(session.user.id)
@@ -82,7 +87,6 @@ export async function DELETE() {
       message: 'Đã xóa CV thành công',
     })
   } catch (error) {
-    console.error('Error deleting CV in DELETE /api/members/me/cv:', error)
-    return errorResponse('Không thể xóa CV', 500)
+    return handleRouteError({ error, route: '/api/members/me/cv' })
   }
 }

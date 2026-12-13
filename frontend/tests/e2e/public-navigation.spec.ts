@@ -50,7 +50,9 @@ test.describe('Public Visitor Journeys', () => {
     await page.goto('/')
 
     // Look for mobile nav button (aria-label="Toggle Menu" or button inside header)
-    const toggleButton = page.locator('button[aria-label="Toggle Menu"], button[aria-label="Open Menu"]').first()
+    const toggleButton = page
+      .locator('button[aria-label="Toggle Menu"], button[aria-label="Open Menu"]')
+      .first()
     if (await toggleButton.isVisible()) {
       await toggleButton.click()
       // Nav container should become visible

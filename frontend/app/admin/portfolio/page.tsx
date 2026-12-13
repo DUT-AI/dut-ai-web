@@ -1,15 +1,19 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Loader2, UserCircle, ExternalLink, RefreshCw } from 'lucide-react'
 import PortfolioEditForm from '@/features/portfolio/components/admin/PortfolioEditForm'
 import CvUploader from '@/features/portfolio/components/admin/CvUploader'
 import PersonalProjectsManager from '@/features/portfolio/components/admin/PersonalProjectsManager'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { parseErrorResponse } from '@/lib/errors/client'
+import { SafeUserError, toUserFacingNotice } from '@/lib/errors/sanitizer'
 import type { UserCv, UserPortfolioProjectModel } from '@/features/users/db/types'
 
 export default function AdminPortfolioPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [data, setData] = useState<{
     user?: any
     cv?: Partial<UserCv> | null
@@ -19,49 +23,40 @@ export default function AdminPortfolioPage() {
     }
   } | null>(null)
 
+  const loadPortfolio = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await fetch('/api/members/me/portfolio', { signal })
+      if (!res.ok) {
+        const notice = await parseErrorResponse(res)
+        throw new SafeUserError({ category: notice.category, message: notice.message })
+      }
+      const json = await res.json()
+      setData(json)
+      setError(null)
+      setRequiresReauth(false)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      const notice = toUserFacingNotice(err, { fallbackCategory: 'SERVICE_UNAVAILABLE' })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
   const refetch = () => {
     setLoading(true)
     setError(null)
-    fetch('/api/members/me/portfolio')
-      .then((res) => {
-        if (!res.ok) throw new Error('Không thể tải thông tin hồ sơ của bạn')
-        return res.json()
-      })
-      .then((json) => {
-        setData(json)
-        setLoading(false)
-      })
-      .catch((err) => {
-        setError(err.message || 'Lỗi khi tải dữ liệu')
-        setLoading(false)
-      })
+    setRequiresReauth(false)
+    void loadPortfolio()
   }
 
   useEffect(() => {
-    let ignore = false
-
-    fetch('/api/members/me/portfolio')
-      .then((res) => {
-        if (!res.ok) throw new Error('Không thể tải thông tin hồ sơ của bạn')
-        return res.json()
-      })
-      .then((json) => {
-        if (!ignore) {
-          setData(json)
-          setLoading(false)
-        }
-      })
-      .catch((err) => {
-        if (!ignore) {
-          setError(err.message || 'Lỗi khi tải dữ liệu')
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [])
+    const controller = new AbortController()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadPortfolio(controller.signal)
+    return () => controller.abort()
+  }, [loadPortfolio])
 
   if (loading) {
     return (
@@ -75,7 +70,11 @@ export default function AdminPortfolioPage() {
   if (error || !data) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/60 dark:bg-red-950/30">
-        <p className="text-base font-semibold text-red-600 dark:text-red-400">{error}</p>
+        <ErrorNotice
+          message={error ?? 'Không thể tải thông tin hồ sơ của bạn.'}
+          requiresReauth={requiresReauth}
+          className="mx-auto flex max-w-lg items-start gap-3 rounded-2xl border border-red-500/20 bg-transparent p-0 text-left text-sm font-semibold text-red-600 dark:text-red-400"
+        />
         <button
           onClick={refetch}
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"

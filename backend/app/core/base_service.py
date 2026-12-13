@@ -1,7 +1,7 @@
 from typing import TypeVar, Generic
-from fastapi import HTTPException
 from pydantic import BaseModel
 from app.core.base_repository import BaseRepository
+from app.core.exceptions import AppUserError, ErrorCategory
 
 ModelType = TypeVar("ModelType")
 CreateSchema = TypeVar("CreateSchema", bound=BaseModel)
@@ -25,9 +25,9 @@ class BaseService(Generic[ModelType, CreateSchema, UpdateSchema]):
     def get_by_id(self, id: int) -> ModelType:
         instance = self.repo.get_by_id(id)
         if not instance:
-            raise HTTPException(
-                status_code=404,
-                detail=f"{self.entity_name} not found",
+            raise AppUserError(
+                "Không tìm thấy dữ liệu bạn yêu cầu. Vui lòng quay lại và thử lại.",
+                category=ErrorCategory.NOT_FOUND,
             )
         return instance
 

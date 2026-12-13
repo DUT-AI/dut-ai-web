@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getPublicEventByIdQuery } from '@/lib/db/queries'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -11,17 +11,16 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const { id } = await params
     const eventId = Number(id)
     if (!/^\d+$/.test(id) || !Number.isSafeInteger(eventId) || eventId <= 0) {
-      return errorResponse('Invalid event ID', 400)
+      return errorResponse('Mã sự kiện không hợp lệ.', 400)
     }
 
     const data = await getPublicEventByIdQuery(eventId)
     if (!data) {
-      return errorResponse('Event not found', 404)
+      return errorResponse('Không tìm thấy sự kiện bạn yêu cầu.', 404)
     }
 
     return jsonResponse(data)
   } catch (error) {
-    console.error('Failed to get public event:', error)
-    return errorResponse('Failed to fetch public event', 500)
+    return handleRouteError({ error, route: '/api/public-events/[id]' })
   }
 }

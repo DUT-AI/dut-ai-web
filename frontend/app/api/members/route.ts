@@ -1,5 +1,5 @@
 import { getManageUsers } from '@/lib/manage-users'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -21,7 +21,6 @@ export async function GET() {
       }))
     )
   } catch (error) {
-    console.error('Failed to get members:', error)
-    return errorResponse('Failed to fetch members', 500)
+    return handleRouteError({ error, route: '/api/members' })
   }
 }

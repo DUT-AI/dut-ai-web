@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { usePathname } from 'next/navigation'
 import { DutAiUserProfile, SSO_LOGIN_URL } from '@/lib/auth-sso'
 import { hasContentAccess } from '@/lib/enums/roles'
+import { connectionErrorNotice, parseErrorResponse } from '@/lib/errors/client'
 
 export interface SsoAuthContextValue {
   user: DutAiUserProfile | null
@@ -40,17 +41,25 @@ export function SsoAuthProvider({ children }: { children: React.ReactNode }) {
           const json = await res.json()
           if (json?.is_success && json?.data) {
             setUser(json.data)
+            setError(null)
             setIsLoading(false)
             return
           }
         }
         if (!isCancelled) {
+          // 401 simply means "no active session"; outages get friendly guidance.
+          if (res.status === 401) {
+            setError(null)
+          } else {
+            const notice = await parseErrorResponse(res)
+            setError(notice.message)
+          }
           setUser(null)
           setIsLoading(false)
         }
-      } catch (err: any) {
+      } catch {
         if (!isCancelled) {
-          setError(err?.message || 'Failed to fetch session')
+          setError(connectionErrorNotice().message)
           setUser(null)
           setIsLoading(false)
         }
@@ -77,12 +86,17 @@ export function SsoAuthProvider({ children }: { children: React.ReactNode }) {
         const json = await res.json()
         if (json?.is_success && json?.data) {
           setUser(json.data)
+          setError(null)
           return
         }
       }
+      if (res.status !== 401) {
+        const notice = await parseErrorResponse(res)
+        setError(notice.message)
+      }
       setUser(null)
-    } catch (err: any) {
-      setError(err?.message || 'Failed to fetch session')
+    } catch {
+      setError(connectionErrorNotice().message)
       setUser(null)
     } finally {
       setIsLoading(false)

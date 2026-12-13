@@ -7,17 +7,12 @@ import {
   updateKeywordQuery,
   deleteKeywordQuery,
 } from '@/features/blog/keywords/queries'
-import { getAdminSession } from '@/lib/admin-auth'
-import { hasContentAccess } from '@/lib/enums/roles'
+import { tryGetContentSession } from '@/lib/admin-auth'
+import { actionFailureFromError } from '@/lib/errors/sanitizer'
 
 export async function saveKeywordAction(prevState: any, formData: FormData) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('saveKeywordAction')
+  if (!auth.ok) return auth.failure
 
   const idStr = formData.get('id') as string
   const id = idStr ? parseInt(idStr, 10) : undefined
@@ -35,21 +30,31 @@ export async function saveKeywordAction(prevState: any, formData: FormData) {
     }
 
     revalidateTag('blogs', 'default')
-  } catch (error: any) {
-    console.error('Failed to save keyword:', error)
-    return { error: error?.message || 'Lỗi khi lưu từ khóa.' }
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'saveKeywordAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
   redirect('/admin/keywords')
 }
 
 export async function deleteKeywordAction(id: number) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    throw new Error('FORBIDDEN_CONTENT_ROLE_REQUIRED')
+  const auth = await tryGetContentSession('deleteKeywordAction')
+  if (!auth.ok) return auth.failure
+
+  try {
+    await deleteKeywordQuery(id)
+    revalidateTag('blogs', 'default')
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'deleteKeywordAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
-  await deleteKeywordQuery(id)
-  revalidateTag('blogs', 'default')
   redirect('/admin/keywords')
 }

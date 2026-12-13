@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { getAdminSession } from '@/lib/admin-auth'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 import {
   getUserCvByUserIdQuery,
   upsertMemberPortfolioQuery,
@@ -52,7 +52,10 @@ export async function GET() {
   try {
     const session = await getAdminSession()
     if (!session.authenticated || !session.user?.id) {
-      return errorResponse('Unauthorized', 401)
+      return errorResponse(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+        401
+      )
     }
 
     const userId = Number(session.user.id)
@@ -71,8 +74,7 @@ export async function GET() {
       },
     })
   } catch (error) {
-    console.error('Error in GET /api/members/me/portfolio:', error)
-    return errorResponse('Internal server error', 500)
+    return handleRouteError({ error, route: '/api/members/me/portfolio' })
   }
 }
 
@@ -80,7 +82,10 @@ export async function PUT(request: NextRequest) {
   try {
     const session = await getAdminSession()
     if (!session.authenticated || !session.user?.id) {
-      return errorResponse('Unauthorized', 401)
+      return errorResponse(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+        401
+      )
     }
 
     const userId = Number(session.user.id)
@@ -117,7 +122,6 @@ export async function PUT(request: NextRequest) {
       message: 'Cập nhật hồ sơ cá nhân thành công',
     })
   } catch (error) {
-    console.error('Error in PUT /api/members/me/portfolio:', error)
-    return errorResponse('Internal server error', 500)
+    return handleRouteError({ error, route: '/api/members/me/portfolio' })
   }
 }

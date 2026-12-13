@@ -18,9 +18,8 @@ test('GET /api/auth/me returns 401 when no session cookies or tokens exist', asy
 test('GET /api/auth/me returns 401 when token is expired or malformed', async () => {
   const req = createMockRequest('http://localhost:3000/api/auth/me')
 
-  const res = await withMockCookies(
-    { dutai_access_token: 'malformed-or-expired-token' },
-    () => GET(req)
+  const res = await withMockCookies({ dutai_access_token: 'malformed-or-expired-token' }, () =>
+    GET(req)
   )
   assert.equal(res.status, 401)
 

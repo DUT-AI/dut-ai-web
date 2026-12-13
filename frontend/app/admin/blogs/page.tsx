@@ -1,7 +1,8 @@
 import { getBlogsQuery } from '@/features/blog/db/queries'
 import Link from 'next/link'
-import { Plus, Edit2, Trash2, ExternalLink } from 'lucide-react'
+import { Plus, Edit2, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import AdminDeleteButton from '@/components/errors/AdminDeleteButton'
 import { deleteBlogAction } from './actions'
 
 export const dynamic = 'force-dynamic'
@@ -91,17 +92,10 @@ export default async function AdminBlogsListPage() {
                         </Button>
                       </Link>
 
-                      <form action={deleteBlogAction.bind(null, blog.id)}>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="h-8 gap-1 text-xs"
-                          type="submit"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Xóa</span>
-                        </Button>
-                      </form>
+                      <AdminDeleteButton
+                        action={deleteBlogAction.bind(null, blog.id)}
+                        confirmMessage={`Bạn có chắc muốn xóa bài viết “${blog.title}”?`}
+                      />
                     </div>
                   </td>
                 </tr>

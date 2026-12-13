@@ -48,12 +48,10 @@ export async function withMockCookies<T>(
   cookieMap: Record<string, string>,
   fn: () => Promise<T>
 ): Promise<T> {
-  const { workAsyncStorage } = await import(
-    'next/dist/server/app-render/work-async-storage.external.js'
-  )
-  const { workUnitAsyncStorage } = await import(
-    'next/dist/server/app-render/work-unit-async-storage.external.js'
-  )
+  const { workAsyncStorage } =
+    await import('next/dist/server/app-render/work-async-storage.external.js')
+  const { workUnitAsyncStorage } =
+    await import('next/dist/server/app-render/work-unit-async-storage.external.js')
   const { RequestCookies } = await import('next/dist/server/web/spec-extension/cookies.js')
 
   const headers = new Headers()

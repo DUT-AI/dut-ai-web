@@ -10,6 +10,10 @@ import type { Member } from '@/features/users/db/types'
 import type { GenerationAlbum } from '@/features/generations/db/types'
 import { saveGenerationAction } from './actions'
 import MemberSearchSelect from './MemberSearchSelect'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { noticeFromActionResult, parseErrorResponse } from '@/lib/errors/client'
+import { toUserFacingNotice } from '@/lib/errors/sanitizer'
+import { ERROR_COPY } from '@/lib/errors/catalog'
 
 type EditorMember = {
   external_user_id: number
@@ -75,6 +79,7 @@ export default function GenerationForm({
   )
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [pending, startTransition] = useTransition()
 
   const usersById = useMemo(() => new Map(users.map((user) => [user.id, user])), [users])
@@ -142,10 +147,20 @@ export default function GenerationForm({
       body.append('file', file)
       const response = await fetch('/api/upload', { method: 'POST', body })
       const payload = await response.json()
-      if (!response.ok) throw new Error(payload.error || 'Upload failed')
+      if (!response.ok) {
+        const notice = await parseErrorResponse(response)
+        setError(notice.message)
+        setRequiresReauth(notice.category === 'AUTH_EXPIRED')
+        return
+      }
       setCoverImageUrl(payload.url)
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Không thể tải ảnh bìa.')
+      const notice = toUserFacingNotice(uploadError, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: ERROR_COPY.uploadUnavailable,
+      })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     } finally {
       setUploading(false)
     }
@@ -154,6 +169,7 @@ export default function GenerationForm({
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
+    setRequiresReauth(false)
     const formData = new FormData(event.currentTarget)
     formData.set(
       'payload',
@@ -179,7 +195,11 @@ export default function GenerationForm({
 
     startTransition(async () => {
       const result = await saveGenerationAction(null, formData)
-      if (result?.error) setError(result.error)
+      const notice = noticeFromActionResult(result)
+      if (notice) {
+        setError(notice.message)
+        setRequiresReauth(notice.category === 'AUTH_EXPIRED')
+      }
     })
   }
 
@@ -201,11 +221,7 @@ export default function GenerationForm({
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </div>
-      )}
+      <ErrorNotice message={error} requiresReauth={requiresReauth} />
 
       <section className="grid gap-6 rounded-3xl border border-slate-200/80 bg-white/85 p-6 shadow-sm sm:p-8 lg:grid-cols-[1.2fr_.8fr] dark:border-white/10 dark:bg-slate-900/80">
         <div className="space-y-5">

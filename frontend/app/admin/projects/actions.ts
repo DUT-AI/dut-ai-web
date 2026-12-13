@@ -7,17 +7,12 @@ import {
   updateProjectQuery,
   deleteProjectQuery,
 } from '@/features/projects/db/queries'
-import { getAdminSession } from '@/lib/admin-auth'
-import { hasContentAccess } from '@/lib/enums/roles'
+import { tryGetContentSession } from '@/lib/admin-auth'
+import { actionFailureFromError } from '@/lib/errors/sanitizer'
 
 export async function saveProjectAction(prevState: any, formData: FormData) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('saveProjectAction')
+  if (!auth.ok) return auth.failure
 
   const idStr = formData.get('id') as string
   const id = idStr ? parseInt(idStr, 10) : undefined
@@ -71,22 +66,32 @@ export async function saveProjectAction(prevState: any, formData: FormData) {
 
     updateTag('projects')
     updateTag('homepage')
-  } catch (error: any) {
-    console.error('Failed to save project:', error)
-    return { error: error?.message || 'Lỗi khi lưu dự án.' }
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'saveProjectAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
   redirect('/admin/projects')
 }
 
 export async function deleteProjectAction(id: number) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    throw new Error('FORBIDDEN_CONTENT_ROLE_REQUIRED')
+  const auth = await tryGetContentSession('deleteProjectAction')
+  if (!auth.ok) return auth.failure
+
+  try {
+    await deleteProjectQuery(id)
+    updateTag('projects')
+    updateTag('homepage')
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'deleteProjectAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
-  await deleteProjectQuery(id)
-  updateTag('projects')
-  updateTag('homepage')
   redirect('/admin/projects')
 }

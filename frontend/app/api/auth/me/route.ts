@@ -1,6 +1,28 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { ACCESS_TOKEN_COOKIE, fetchCurrentSsoUser, isTokenValid } from '@/lib/auth-sso'
+import { ERROR_COPY, ERROR_MESSAGES } from '@/lib/errors/catalog'
+import { handleServerError } from '@/lib/errors/sanitizer'
+import type { ErrorCategory } from '@/lib/errors/types'
+
+function authFailure(
+  status: number,
+  message: string,
+  category: ErrorCategory,
+  requiresReauth = false
+) {
+  return NextResponse.json(
+    {
+      is_success: false,
+      status_code: status,
+      message,
+      category,
+      requiresReauth,
+      data: null,
+    },
+    { status }
+  )
+}
 
 export async function GET(request: Request) {
   const cookieStore = await cookies()
@@ -20,43 +42,32 @@ export async function GET(request: Request) {
   }
 
   if (!accessToken) {
-    return NextResponse.json(
-      {
-        is_success: false,
-        status_code: 401,
-        message: 'Chưa đăng nhập hoặc thiếu access_token',
-        data: null,
-      },
-      { status: 401 }
-    )
+    return authFailure(401, ERROR_MESSAGES.AUTH_EXPIRED, 'AUTH_EXPIRED', true)
   }
 
   // 3. Fast Edge / Server token validity check
   if (!isTokenValid(accessToken)) {
-    return NextResponse.json(
-      {
-        is_success: false,
-        status_code: 401,
-        message: 'Token đã hết hạn hoặc không hợp lệ',
-        data: null,
-      },
-      { status: 401 }
-    )
+    return authFailure(401, ERROR_MESSAGES.AUTH_EXPIRED, 'AUTH_EXPIRED', true)
   }
 
   // 4. Retrieve authoritative user profile from Central IdP
-  const user = await fetchCurrentSsoUser(accessToken)
+  let user
+  try {
+    user = await fetchCurrentSsoUser(accessToken)
+  } catch (error) {
+    const notice = handleServerError({
+      error,
+      layer: 'nextjs-api',
+      actionOrRoute: 'GET /api/auth/me',
+      fallbackCategory: 'SERVICE_UNAVAILABLE',
+      safeMessage: ERROR_COPY.authUnavailable,
+    })
+    const status = notice.category === 'SERVICE_UNAVAILABLE' ? 503 : 500
+    return authFailure(status, notice.message, notice.category, false)
+  }
 
   if (!user) {
-    return NextResponse.json(
-      {
-        is_success: false,
-        status_code: 401,
-        message: 'Không thể xác thực phiên đăng nhập với máy chủ DUT-AI',
-        data: null,
-      },
-      { status: 401 }
-    )
+    return authFailure(401, ERROR_MESSAGES.AUTH_EXPIRED, 'AUTH_EXPIRED', true)
   }
 
   return NextResponse.json({

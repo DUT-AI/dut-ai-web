@@ -2,13 +2,10 @@
 
 import { redirect } from 'next/navigation'
 import { createAdminSession, clearAdminSession, fetchCurrentUser } from '@/lib/admin-auth'
-import {
-  DUTAI_MANAGE_API_URL,
-  SSO_LOGIN_URL,
-  decodeJwtPayload,
-  DutAiUserProfile,
-} from '@/lib/auth-sso'
+import { DUTAI_MANAGE_API_URL, DutAiUserProfile } from '@/lib/auth-sso'
 import { hasContentAccess } from '@/lib/enums/roles'
+import { ERROR_COPY } from '@/lib/errors/catalog'
+import { actionFailureFromError, SafeUserError, isUserSafeMessage } from '@/lib/errors/sanitizer'
 
 const AUTH_LOGIN_URL = `${DUTAI_MANAGE_API_URL}/api/v1/auth/login`
 
@@ -21,6 +18,7 @@ export async function loginAdminAction(prevState: any, formData: FormData) {
   if (!email || !password) {
     return {
       error: 'Vui lòng nhập đầy đủ Email và Mật khẩu',
+      category: 'VALIDATION_ERROR',
     }
   }
 
@@ -37,14 +35,31 @@ export async function loginAdminAction(prevState: any, formData: FormData) {
         password,
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
     })
 
     const resData = await res.json().catch(() => null)
 
     if (!res.ok || !resData || !resData.is_success) {
-      const message = resData?.message || resData?.detail || 'Sai tài khoản hoặc mật khẩu'
+      if (res.status >= 500) {
+        return actionFailureFromError(
+          new SafeUserError({
+            category: 'SERVICE_UNAVAILABLE',
+            message: ERROR_COPY.authUnavailable,
+            originalError: { status: res.status, name: 'SsoLoginError' },
+          }),
+          {
+            layer: 'nextjs-action',
+            actionOrRoute: 'loginAdminAction',
+            fallbackCategory: 'SERVICE_UNAVAILABLE',
+          }
+        )
+      }
+
+      const upstreamMessage = resData?.message || resData?.detail
       return {
-        error: typeof message === 'string' ? message : 'Đăng nhập không thành công',
+        error: isUserSafeMessage(upstreamMessage) ? upstreamMessage : 'Sai tài khoản hoặc mật khẩu',
+        category: 'VALIDATION_ERROR' as const,
       }
     }
 
@@ -54,7 +69,9 @@ export async function loginAdminAction(prevState: any, formData: FormData) {
 
     if (!accessToken) {
       return {
-        error: 'Không nhận được token xác thực từ máy chủ',
+        error: 'Không nhận được thông tin xác thực từ máy chủ. Vui lòng đăng nhập lại.',
+        category: 'AUTH_EXPIRED' as const,
+        requiresReauth: true,
       }
     }
 
@@ -62,7 +79,9 @@ export async function loginAdminAction(prevState: any, formData: FormData) {
 
     if (!adminUser) {
       return {
-        error: 'Không thể xác thực thông tin tài khoản với máy chủ quản trị DUT-AI',
+        error: 'Không thể xác thực thông tin tài khoản lúc này. Vui lòng thử lại sau.',
+        category: 'AUTH_EXPIRED' as const,
+        requiresReauth: true,
       }
     }
 
@@ -71,11 +90,13 @@ export async function loginAdminAction(prevState: any, formData: FormData) {
       refreshToken,
       user: adminUser,
     })
-  } catch (err: any) {
-    console.error('Login error:', err)
-    return {
-      error: err?.message || 'Có lỗi kết nối tới máy chủ xác thực. Vui lòng thử lại sau.',
-    }
+  } catch (err) {
+    return actionFailureFromError(err, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'loginAdminAction',
+      fallbackCategory: 'SERVICE_UNAVAILABLE',
+      safeMessage: ERROR_COPY.authUnavailable,
+    })
   }
 
   let destination = redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : '/admin'

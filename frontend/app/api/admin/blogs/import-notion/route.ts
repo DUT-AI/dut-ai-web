@@ -3,6 +3,9 @@ import { getAdminSession } from '@/lib/admin-auth'
 import { uploadToMinIO } from '@/lib/minio'
 import { getBlogBySlugQuery } from '@/features/blog/db/queries'
 import { parseNotionZip, rewriteMarkdownImageUrls } from '@/lib/notion/zip-parser'
+import { errorResponse, noticeResponse } from '@/lib/cors'
+import { ERROR_COPY, ERROR_MESSAGES } from '@/lib/errors/catalog'
+import { handleServerError } from '@/lib/errors/sanitizer'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,22 +15,19 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getAdminSession()
     if (!session.authenticated) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return errorResponse(ERROR_MESSAGES.AUTH_EXPIRED, 401)
     }
 
     const formData = await req.formData()
     const file = formData.get('file') as File | null
 
     if (!file) {
-      return NextResponse.json({ error: 'Vui lòng chọn tệp ZIP xuất từ Notion.' }, { status: 400 })
+      return errorResponse('Vui lòng chọn tệp ZIP xuất từ Notion.', 400)
     }
 
     // Check size limit
     if (file.size > MAX_ZIP_SIZE) {
-      return NextResponse.json(
-        { error: 'Dung lượng tệp ZIP vượt quá giới hạn cho phép (tối đa 100 MB).' },
-        { status: 413 }
-      )
+      return errorResponse('Dung lượng tệp ZIP vượt quá giới hạn cho phép (tối đa 100 MB).', 413)
     }
 
     const arrayBuffer = await file.arrayBuffer()
@@ -37,14 +37,11 @@ export async function POST(req: NextRequest) {
     let parsed
     try {
       parsed = await parseNotionZip(buffer)
-    } catch (parseError: any) {
-      return NextResponse.json(
-        {
-          error:
-            parseError?.message ||
-            'File ZIP không chứa tệp nội dung Markdown (.md) hợp lệ từ Notion.',
-        },
-        { status: 422 }
+    } catch (parseError) {
+      console.error('Failed to parse Notion ZIP:', parseError)
+      return errorResponse(
+        'Tệp ZIP không chứa nội dung Markdown hợp lệ từ Notion. Vui lòng kiểm tra lại tệp.',
+        422
       )
     }
 
@@ -58,12 +55,17 @@ export async function POST(req: NextRequest) {
       await Promise.all(
         batch.map(async (img) => {
           try {
-            const uploadResult = await uploadToMinIO(img.buffer, img.fileName, img.mimeType, 'blogs')
+            const uploadResult = await uploadToMinIO(
+              img.buffer,
+              img.fileName,
+              img.mimeType,
+              'blogs'
+            )
             urlMapping.set(img.zipPath, uploadResult.url)
             urlMapping.set(img.normalizedPath, uploadResult.url)
-          } catch (uploadErr: any) {
-            console.error(`Failed to upload ${img.fileName} to MinIO:`, uploadErr)
-            uploadWarnings.push(`Không thể tải ảnh "${img.fileName}" lên MinIO.`)
+          } catch (uploadErr) {
+            console.error('Failed to upload extracted Notion image:', uploadErr)
+            uploadWarnings.push(`Không thể tải ảnh "${img.fileName}" lên. Vui lòng thử lại sau.`)
           }
         })
       )
@@ -98,13 +100,14 @@ export async function POST(req: NextRequest) {
       imagesCount: urlMapping.size > 0 ? parsed.images.length : 0,
       warnings,
     })
-  } catch (error: any) {
-    console.error('Notion ZIP import error:', error)
-    return NextResponse.json(
-      {
-        error: error?.message || 'Không thể xử lý tệp ZIP hoặc tải ảnh lên bộ lưu trữ MinIO.',
-      },
-      { status: 500 }
-    )
+  } catch (error) {
+    const notice = handleServerError({
+      error,
+      layer: 'nextjs-api',
+      actionOrRoute: 'POST /api/admin/blogs/import-notion',
+      fallbackCategory: 'INTERNAL_ERROR',
+      safeMessage: ERROR_COPY.importUnavailable,
+    })
+    return noticeResponse(notice, notice.category === 'SERVICE_UNAVAILABLE' ? 503 : 500)
   }
 }

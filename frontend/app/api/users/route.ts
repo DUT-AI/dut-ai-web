@@ -1,5 +1,5 @@
 import { getManageUsers } from '@/lib/manage-users'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -12,7 +12,6 @@ export async function GET() {
       data.map(({ email: _email, phone_number: _phone, discord_id: _discord, ...user }) => user)
     )
   } catch (error) {
-    console.error('Failed to get users:', error)
-    return errorResponse('Failed to fetch users', 500)
+    return handleRouteError({ error, route: '/api/users' })
   }
 }

@@ -1,8 +1,10 @@
 import { getBlogKeywordsQuery } from '@/features/blog/keywords/queries'
-import { Plus, Tag, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import AdminActionForm from '@/components/errors/AdminActionForm'
+import AdminDeleteButton from '@/components/errors/AdminDeleteButton'
 import { saveKeywordAction, deleteKeywordAction } from './actions'
 
 export const dynamic = 'force-dynamic'
@@ -24,18 +26,20 @@ export default async function AdminKeywordsPage() {
       {/* Add Keyword Form */}
       <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-6 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/80">
         <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Thêm từ khóa mới</h2>
-        <form action={saveKeywordAction.bind(null, null)} className="flex gap-3">
-          <Input
-            name="keywordName"
-            placeholder="VD: Machine Learning, NLP, Next.js..."
-            required
-            className="flex-1"
-          />
-          <Button type="submit" className="gap-2">
-            <Plus className="h-4 w-4" />
-            <span>Thêm từ khóa</span>
-          </Button>
-        </form>
+        <AdminActionForm action={saveKeywordAction} className="space-y-3">
+          <div className="flex gap-3">
+            <Input
+              name="keywordName"
+              placeholder="VD: Machine Learning, NLP, Next.js..."
+              required
+              className="flex-1"
+            />
+            <Button type="submit" className="gap-2">
+              <Plus className="h-4 w-4" />
+              <span>Thêm từ khóa</span>
+            </Button>
+          </div>
+        </AdminActionForm>
       </div>
 
       {/* Keywords List Card */}
@@ -68,17 +72,10 @@ export default async function AdminKeywordsPage() {
                     </Badge>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <form action={deleteKeywordAction.bind(null, kw.id)}>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        className="h-8 gap-1 text-xs"
-                        type="submit"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Xóa</span>
-                      </Button>
-                    </form>
+                    <AdminDeleteButton
+                      action={deleteKeywordAction.bind(null, kw.id)}
+                      confirmMessage={`Bạn có chắc muốn xóa từ khóa “#${kw.keyword_name}”?`}
+                    />
                   </td>
                 </tr>
               ))}

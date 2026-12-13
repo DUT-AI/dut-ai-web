@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Upload, Loader2, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { savePostAction } from '../events/actions'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { noticeFromActionResult, parseErrorResponse } from '@/lib/errors/client'
 import type { Post } from '@/features/events/db/types'
 
 interface PostFormProps {
@@ -27,9 +29,10 @@ export default function PostForm({ initialPost }: PostFormProps) {
 
   const [uploading, setUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  // Handle MinIO Upload
+  // Handle image upload
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     if (files.length === 0) return
@@ -37,8 +40,10 @@ export default function PostForm({ initialPost }: PostFormProps) {
 
     setUploading(true)
     setErrorMessage(null)
+    setRequiresReauth(false)
     const uploadedUrls: string[] = []
     const failedFiles: string[] = []
+    let failureMessage: string | null = null
 
     for (const file of files) {
       try {
@@ -50,8 +55,20 @@ export default function PostForm({ initialPost }: PostFormProps) {
           method: 'POST',
           body: formData,
         })
+
+        if (!res.ok) {
+          const notice = await parseErrorResponse(res)
+          failureMessage = notice.message
+          if (notice.category === 'AUTH_EXPIRED') {
+            setRequiresReauth(true)
+            setErrorMessage(notice.message)
+            break
+          }
+          failedFiles.push(file.name)
+          continue
+        }
+
         const data = await res.json()
-        if (!res.ok) throw new Error(data.error || 'Upload failed')
         uploadedUrls.push(data.url)
       } catch {
         failedFiles.push(file.name)
@@ -67,8 +84,10 @@ export default function PostForm({ initialPost }: PostFormProps) {
         return [...new Set([...urls, ...uploadedUrls])].join('\n')
       })
     }
-    if (failedFiles.length > 0) {
-      setErrorMessage(`Không thể upload: ${failedFiles.join(', ')}`)
+    if (failedFiles.length > 0 && !failureMessage) {
+      setErrorMessage(`Không thể tải lên tệp: ${failedFiles.join(', ')}. Vui lòng thử lại.`)
+    } else if (failureMessage && failedFiles.length > 0) {
+      setErrorMessage(failureMessage)
     }
     setUploading(false)
   }
@@ -76,13 +95,16 @@ export default function PostForm({ initialPost }: PostFormProps) {
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setErrorMessage(null)
+    setRequiresReauth(false)
 
     const formData = new FormData(e.currentTarget)
 
     startTransition(async () => {
       const res = await savePostAction(null, formData)
-      if (res?.error) {
-        setErrorMessage(res.error)
+      const notice = noticeFromActionResult(res)
+      if (notice) {
+        setErrorMessage(notice.message)
+        setRequiresReauth(notice.category === 'AUTH_EXPIRED')
       }
     })
   }
@@ -109,11 +131,7 @@ export default function PostForm({ initialPost }: PostFormProps) {
         </Button>
       </div>
 
-      {errorMessage && (
-        <div className="rounded-2xl border border-red-500/20 bg-red-50/80 p-4 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-          {errorMessage}
-        </div>
-      )}
+      <ErrorNotice message={errorMessage} requiresReauth={requiresReauth} />
 
       {initialPost?.id && <input type="hidden" name="id" value={initialPost.id} />}
 
@@ -163,7 +181,7 @@ export default function PostForm({ initialPost }: PostFormProps) {
           />
         </div>
 
-        {/* Multiple Images Upload (MinIO S3) */}
+        {/* Multiple Images Upload */}
         <div>
           <div className="flex items-center justify-between">
             <label className="block text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-300">
@@ -175,7 +193,7 @@ export default function PostForm({ initialPost }: PostFormProps) {
               ) : (
                 <Upload className="h-3.5 w-3.5" />
               )}
-              <span>{uploading ? 'Đang tải lên...' : '+ Upload thêm ảnh lên MinIO'}</span>
+              <span>{uploading ? 'Đang tải lên...' : '+ Upload thêm ảnh'}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -190,7 +208,7 @@ export default function PostForm({ initialPost }: PostFormProps) {
             name="imgUrls"
             value={imgUrls}
             onChange={(e) => setImgUrls(e.target.value)}
-            placeholder="https://minio.dutai.site/...\nhttps://minio.dutai.site/..."
+            placeholder="https://...\nhttps://..."
             rows={4}
             className="mt-2 font-mono text-xs"
           />

@@ -1,5 +1,12 @@
 import { createClient } from 'redis'
 import type { Member } from '@/features/users/db/types'
+import { ERROR_COPY } from './errors/catalog'
+import {
+  SafeUserError,
+  createDiagnosticErrorRecord,
+  logDiagnosticError,
+  redactSensitive,
+} from './errors/sanitizer'
 
 const MANAGE_USERS_URL =
   process.env.DUT_MANAGER_USERS_URL || 'https://manage.dutai.io.vn/api/v1/users/options'
@@ -58,7 +65,10 @@ async function getRedis(): Promise<RedisClient | null> {
         socket: { connectTimeout: 1500, reconnectStrategy: false },
       })
       client.on('error', (error) => {
-        console.error('Redis connection error:', error instanceof Error ? error.message : error)
+        console.error(
+          '[error-diagnostic] Redis connection error:',
+          redactSensitive(error instanceof Error ? error.message : error)
+        )
       })
       global.manageUsersRedis = client
     }
@@ -176,7 +186,30 @@ export async function getManageUsers(options: { forceRefresh?: boolean } = {}): 
       console.warn('Using stale in-memory Manage users cache after refresh failure:', error)
       return memoryCache.users
     }
-    throw error
+
+    let upstreamTarget: string | undefined
+    try {
+      upstreamTarget = new URL(MANAGE_USERS_URL).host
+    } catch {
+      upstreamTarget = undefined
+    }
+
+    logDiagnosticError(
+      createDiagnosticErrorRecord({
+        layer: 'upstream-fetch',
+        actionOrRoute: 'getManageUsers',
+        category: 'SERVICE_UNAVAILABLE',
+        error,
+        upstreamTarget,
+      })
+    )
+
+    throw new SafeUserError({
+      category: 'SERVICE_UNAVAILABLE',
+      message: ERROR_COPY.memberDirectoryUnavailable,
+      originalError: error,
+      upstreamTarget,
+    })
   }
 }
 

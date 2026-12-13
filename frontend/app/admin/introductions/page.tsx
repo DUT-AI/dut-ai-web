@@ -1,7 +1,8 @@
 import { getIntroductionsQuery } from '@/features/about/db/queries'
-import { Edit2, Save, Info } from 'lucide-react'
+import { Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import AdminActionForm from '@/components/errors/AdminActionForm'
 import { saveIntroductionAction } from './actions'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +34,7 @@ export default async function AdminIntroductionsPage() {
               <span className="font-mono text-xs text-slate-400">ID: {item.id}</span>
             </div>
 
-            <form action={saveIntroductionAction.bind(null, null)} className="space-y-4">
+            <AdminActionForm action={saveIntroductionAction} className="space-y-4">
               <input type="hidden" name="id" value={item.id} />
               <Textarea
                 name="content"
@@ -48,7 +49,7 @@ export default async function AdminIntroductionsPage() {
                   <span>Lưu thay đổi</span>
                 </Button>
               </div>
-            </form>
+            </AdminActionForm>
           </div>
         ))}
 
@@ -57,7 +58,7 @@ export default async function AdminIntroductionsPage() {
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Thêm đoạn giới thiệu mới
           </h2>
-          <form action={saveIntroductionAction.bind(null, null)} className="space-y-4">
+          <AdminActionForm action={saveIntroductionAction} className="space-y-4">
             <Textarea
               name="content"
               placeholder="Nhập nội dung giới thiệu mới..."
@@ -70,7 +71,7 @@ export default async function AdminIntroductionsPage() {
                 <span>Thêm mới</span>
               </Button>
             </div>
-          </form>
+          </AdminActionForm>
         </div>
       </div>
     </div>

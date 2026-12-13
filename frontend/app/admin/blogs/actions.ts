@@ -4,20 +4,13 @@ import { revalidateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createBlogQuery, updateBlogQuery, deleteBlogQuery } from '@/features/blog/db/queries'
 import { createKeywordQuery } from '@/features/blog/keywords/queries'
-import { keywords } from '@/features/blog/keywords/schema'
 import { db } from '@/lib/db'
-import { ilike } from 'drizzle-orm'
-import { getAdminSession } from '@/lib/admin-auth'
-import { hasContentAccess } from '@/lib/enums/roles'
+import { tryGetContentSession } from '@/lib/admin-auth'
+import { actionFailureFromError } from '@/lib/errors/sanitizer'
 
 export async function saveBlogAction(prevState: any, formData: FormData) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('saveBlogAction')
+  if (!auth.ok) return auth.failure
 
   const idStr = formData.get('id') as string
   const id = idStr ? parseInt(idStr, 10) : undefined
@@ -71,34 +64,39 @@ export async function saveBlogAction(prevState: any, formData: FormData) {
 
     revalidateTag('blogs', 'max')
     revalidateTag('homepage', 'max')
-  } catch (error: any) {
-    console.error('Failed to save blog:', error)
-    return { error: error?.message || 'Lỗi khi lưu bài viết.' }
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'saveBlogAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
   redirect('/admin/blogs')
 }
 
 export async function deleteBlogAction(id: number) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    throw new Error('FORBIDDEN_CONTENT_ROLE_REQUIRED')
+  const auth = await tryGetContentSession('deleteBlogAction')
+  if (!auth.ok) return auth.failure
+
+  try {
+    await deleteBlogQuery(id)
+    revalidateTag('blogs', 'max')
+    revalidateTag('homepage', 'max')
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'deleteBlogAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
-  await deleteBlogQuery(id)
-  revalidateTag('blogs', 'max')
-  revalidateTag('homepage', 'max')
   redirect('/admin/blogs')
 }
 
 export async function createKeywordInlineAction(keywordName: string) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('createKeywordInlineAction')
+  if (!auth.ok) return auth.failure
 
   const cleanName = keywordName.trim()
   if (!cleanName) {
@@ -115,8 +113,11 @@ export async function createKeywordInlineAction(keywordName: string) {
         number_blog_contain: 0,
       },
     }
-  } catch (err: any) {
-    console.error('Lỗi khi tạo từ khóa inline:', err)
-    return { error: 'Không thể tạo từ khóa mới lúc này. Vui lòng thử lại.' }
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'createKeywordInlineAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 }

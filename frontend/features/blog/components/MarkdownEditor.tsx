@@ -28,6 +28,10 @@ import {
   FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
+import { parseErrorResponse, toastOptionsForNotice } from '@/lib/errors/client'
+import { toUserFacingNotice } from '@/lib/errors/sanitizer'
+import { ERROR_COPY } from '@/lib/errors/catalog'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -140,7 +144,7 @@ export default function MarkdownEditor({
     }, 0)
   }
 
-  // Handle uploading image directly into Markdown body via MinIO
+  // Handle uploading an image directly into the Markdown body
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -154,13 +158,22 @@ export default function MarkdownEditor({
         method: 'POST',
         body: formData,
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Upload failed')
 
+      if (!res.ok) {
+        const notice = await parseErrorResponse(res)
+        toast.error(notice.message, toastOptionsForNotice(notice))
+        return
+      }
+
+      const data = await res.json()
       const altText = file.name.replace(/\.[^/.]+$/, '')
       insertText(`![${altText}](${data.url})`, '')
-    } catch (err: any) {
-      alert(`Lỗi upload ảnh: ${err.message || 'Không thể upload ảnh vào MinIO'}`)
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: ERROR_COPY.uploadUnavailable,
+      })
+      toast.error(notice.message, toastOptionsForNotice(notice))
     } finally {
       setUploadingImage(false)
       if (fileInputRef.current) fileInputRef.current.value = ''

@@ -19,5 +19,6 @@ test('POST /api/projects rejects request when title is missing', async () => {
   const res = await POST(req)
   assert.equal(res.status, 400)
   const body = await res.json()
-  assert.equal(body.error, 'Title is required')
+  assert.equal(body.error, 'Tiêu đề dự án không được để trống.')
+  assert.equal(body.category, 'VALIDATION_ERROR')
 })

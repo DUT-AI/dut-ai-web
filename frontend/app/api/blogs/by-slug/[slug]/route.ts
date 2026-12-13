@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getBlogBySlugQuery } from '@/lib/db/queries'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -13,17 +13,16 @@ export async function GET(
   try {
     const { slug } = await params
     if (!slug) {
-      return errorResponse('Slug is required', 400)
+      return errorResponse('Đường dẫn bài viết không được để trống.', 400)
     }
 
     const data = await getBlogBySlugQuery(decodeURIComponent(slug))
     if (!data) {
-      return errorResponse('Blog not found', 404)
+      return errorResponse('Không tìm thấy bài viết bạn yêu cầu.', 404)
     }
 
     return jsonResponse(data)
   } catch (error) {
-    console.error('Failed to get blog by slug:', error)
-    return errorResponse('Failed to fetch blog', 500)
+    return handleRouteError({ error, route: '/api/blogs/by-slug/[slug]' })
   }
 }

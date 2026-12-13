@@ -2,9 +2,9 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { getAdminSession } from '@/lib/admin-auth'
+import { tryGetContentSession } from '@/lib/admin-auth'
 import { getManageUsers } from '@/lib/manage-users'
-import { hasContentAccess } from '@/lib/enums/roles'
+import { actionFailureFromError, SafeUserError } from '@/lib/errors/sanitizer'
 import {
   createGenerationQuery,
   deleteGenerationQuery,
@@ -14,27 +14,49 @@ import type { SaveGenerationInput } from '@/features/generations/db/types'
 
 function parsePayload(formData: FormData): SaveGenerationInput {
   const raw = formData.get('payload')
-  if (typeof raw !== 'string') throw new Error('Dữ liệu album không hợp lệ.')
-  const payload = JSON.parse(raw) as SaveGenerationInput
+  if (typeof raw !== 'string') {
+    throw new SafeUserError({
+      category: 'VALIDATION_ERROR',
+      message: 'Dữ liệu album không hợp lệ.',
+    })
+  }
 
-  if (!payload.name?.trim()) throw new Error('Tên thế hệ không được để trống.')
-  if (!payload.slug?.trim()) throw new Error('Slug không được để trống.')
+  let payload: SaveGenerationInput
+  try {
+    payload = JSON.parse(raw) as SaveGenerationInput
+  } catch {
+    throw new SafeUserError({
+      category: 'VALIDATION_ERROR',
+      message: 'Dữ liệu album không hợp lệ.',
+    })
+  }
+
+  if (!payload.name?.trim()) {
+    throw new SafeUserError({
+      category: 'VALIDATION_ERROR',
+      message: 'Tên thế hệ không được để trống.',
+    })
+  }
+  if (!payload.slug?.trim()) {
+    throw new SafeUserError({
+      category: 'VALIDATION_ERROR',
+      message: 'Slug không được để trống.',
+    })
+  }
   if (!Array.isArray(payload.departments)) payload.departments = []
   if (payload.departments.some((department) => !department.name?.trim())) {
-    throw new Error('Tên phòng ban không được để trống.')
+    throw new SafeUserError({
+      category: 'VALIDATION_ERROR',
+      message: 'Tên phòng ban không được để trống.',
+    })
   }
 
   return payload
 }
 
 export async function saveGenerationAction(_previousState: unknown, formData: FormData) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('saveGenerationAction')
+  if (!auth.ok) return auth.failure
 
   try {
     const payload = parsePayload(formData)
@@ -47,27 +69,49 @@ export async function saveGenerationAction(_previousState: unknown, formData: Fo
     revalidatePath('/about')
     revalidatePath('/admin/generations')
   } catch (error) {
-    console.error('Failed to save generation:', error)
-    return { error: error instanceof Error ? error.message : 'Không thể lưu album thế hệ.' }
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'saveGenerationAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
   redirect('/admin/generations')
 }
 
 export async function deleteGenerationAction(id: number) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user))
-    throw new Error('FORBIDDEN_CONTENT_ROLE_REQUIRED')
-  await deleteGenerationQuery(id)
-  revalidatePath('/about')
-  revalidatePath('/admin/generations')
+  const auth = await tryGetContentSession('deleteGenerationAction')
+  if (!auth.ok) return auth.failure
+
+  try {
+    await deleteGenerationQuery(id)
+    revalidatePath('/about')
+    revalidatePath('/admin/generations')
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'deleteGenerationAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
+  }
+
+  redirect('/admin/generations')
 }
 
 export async function syncManageUsersAction() {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user))
-    throw new Error('FORBIDDEN_CONTENT_ROLE_REQUIRED')
-  await getManageUsers({ forceRefresh: true })
-  revalidatePath('/admin/generations')
+  const auth = await tryGetContentSession('syncManageUsersAction')
+  if (!auth.ok) return auth.failure
+
+  try {
+    await getManageUsers({ forceRefresh: true })
+    revalidatePath('/admin/generations')
+  } catch (error) {
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'syncManageUsersAction',
+      fallbackCategory: 'SERVICE_UNAVAILABLE',
+    })
+  }
+
   redirect('/admin/generations?synced=1')
 }

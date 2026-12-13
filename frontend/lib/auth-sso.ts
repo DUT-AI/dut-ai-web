@@ -1,4 +1,11 @@
 import { cache } from 'react'
+import { ERROR_COPY, ERROR_MESSAGES } from './errors/catalog'
+import {
+  SafeUserError,
+  classifyError,
+  createDiagnosticErrorRecord,
+  logDiagnosticError,
+} from './errors/sanitizer'
 
 // ==========================================
 // 1. SSO Constants & Configurations
@@ -148,6 +155,7 @@ export const fetchCurrentSsoUser = cache(
     }
 
     const endpoint = `${DUTAI_MANAGE_API_URL}/api/v1/auth/me`
+    const upstreamTarget = safeHostOf(endpoint)
 
     try {
       const res = await fetch(endpoint, {
@@ -161,9 +169,18 @@ export const fetchCurrentSsoUser = cache(
         signal: AbortSignal.timeout(6000),
       })
 
-      if (!res.ok) {
-        console.warn(`[SSO] IdP responded with status ${res.status} for /api/v1/auth/me`)
+      // Rejected/expired tokens are an auth state, not a service outage.
+      if (res.status === 401 || res.status === 403) {
         return null
+      }
+
+      if (!res.ok) {
+        throw new SafeUserError({
+          category: 'SERVICE_UNAVAILABLE',
+          message: ERROR_COPY.authUnavailable,
+          originalError: { status: res.status, name: 'SsoUpstreamError' },
+          upstreamTarget,
+        })
       }
 
       const body = await res.json()
@@ -194,8 +211,47 @@ export const fetchCurrentSsoUser = cache(
 
       return profile
     } catch (error) {
-      console.error('[SSO] Error verifying session with IdP (/api/v1/auth/me):', error)
-      return null
+      if (error instanceof SafeUserError) {
+        logDiagnosticError(
+          createDiagnosticErrorRecord({
+            layer: 'upstream-fetch',
+            actionOrRoute: '/api/v1/auth/me',
+            category: error.category,
+            error: error.originalError ?? error,
+            upstreamTarget,
+          })
+        )
+        throw error
+      }
+
+      const category = classifyError(error, 'SERVICE_UNAVAILABLE')
+      logDiagnosticError(
+        createDiagnosticErrorRecord({
+          layer: 'upstream-fetch',
+          actionOrRoute: '/api/v1/auth/me',
+          category,
+          error,
+          upstreamTarget,
+        })
+      )
+
+      throw new SafeUserError({
+        category,
+        message:
+          category === 'SERVICE_UNAVAILABLE'
+            ? ERROR_COPY.authUnavailable
+            : ERROR_MESSAGES[category],
+        originalError: error,
+        upstreamTarget,
+      })
     }
   }
 )
+
+function safeHostOf(url: string): string | undefined {
+  try {
+    return new URL(url).host
+  } catch {
+    return undefined
+  }
+}

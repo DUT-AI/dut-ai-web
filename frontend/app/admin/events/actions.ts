@@ -13,9 +13,9 @@ import {
   updatePostQuery,
   updatePublicEventQuery,
 } from '@/features/events/db/queries'
-import { getAdminSession } from '@/lib/admin-auth'
+import { tryGetContentSession } from '@/lib/admin-auth'
 import { deleteEventImageFromMinIO } from '@/lib/minio'
-import { hasContentAccess } from '@/lib/enums/roles'
+import { actionFailureFromError, redactSensitive } from '@/lib/errors/sanitizer'
 
 function optionalText(formData: FormData, name: string): string | null {
   const value = formData.get(name)
@@ -65,10 +65,6 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
-}
-
 async function cleanupUnreferencedImages(urls: Array<string | null | undefined>) {
   for (const url of new Set(urls.filter((value): value is string => Boolean(value)))) {
     try {
@@ -78,22 +74,17 @@ async function cleanupUnreferencedImages(urls: Array<string | null | undefined>)
     } catch (error) {
       // The database mutation already succeeded. Storage cleanup is best-effort
       // and must not turn a successful save/delete into a false UI failure.
-      console.error(`Failed to clean up Event/Moment image ${url}:`, error)
+      console.error('[error-diagnostic] Event/Moment image cleanup failed:', redactSensitive(error))
     }
   }
 }
 
 export async function savePublicEventAction(_prevState: unknown, formData: FormData) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('savePublicEventAction')
+  if (!auth.ok) return auth.failure
 
   const id = parseOptionalId(formData)
-  if (id === 'invalid') return { error: 'ID sự kiện không hợp lệ.' }
+  if (id === 'invalid') return { error: 'ID sự kiện không hợp lệ.', category: 'VALIDATION_ERROR' }
 
   const title = optionalText(formData, 'title')
   const summary = optionalText(formData, 'summary')
@@ -165,50 +156,55 @@ export async function savePublicEventAction(_prevState: unknown, formData: FormD
     updateTag('events')
     if (oldImageUrl && oldImageUrl !== imgUrl) await cleanupUnreferencedImages([oldImageUrl])
   } catch (error) {
-    console.error('Failed to save public event:', error)
-    return { error: errorMessage(error, 'Lỗi khi lưu sự kiện.') }
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'savePublicEventAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
   redirect('/admin/events')
 }
 
 export async function deletePublicEventAction(id: number) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
+  const auth = await tryGetContentSession('deletePublicEventAction')
+  if (!auth.ok) return auth.failure
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return { error: 'ID sự kiện không hợp lệ.', category: 'VALIDATION_ERROR' }
   }
-  if (!Number.isSafeInteger(id) || id <= 0) return { error: 'ID sự kiện không hợp lệ.' }
 
   try {
     const existing = await getPublicEventByIdQuery(id)
-    if (!existing) return { error: 'Không tìm thấy sự kiện cần xóa.' }
+    if (!existing) {
+      return { error: 'Không tìm thấy sự kiện cần xóa.', category: 'NOT_FOUND' }
+    }
 
     const deleted = await deletePublicEventQuery(id)
-    if (!deleted) return { error: 'Không tìm thấy sự kiện cần xóa.' }
+    if (!deleted) {
+      return { error: 'Không tìm thấy sự kiện cần xóa.', category: 'NOT_FOUND' }
+    }
 
     updateTag('events')
     await cleanupUnreferencedImages([existing.img_url])
     return { success: true }
   } catch (error) {
-    console.error('Failed to delete public event:', error)
-    return { error: errorMessage(error, 'Lỗi khi xóa sự kiện.') }
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'deletePublicEventAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 }
 
 export async function savePostAction(_prevState: unknown, formData: FormData) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
-  }
+  const auth = await tryGetContentSession('savePostAction')
+  if (!auth.ok) return auth.failure
 
   const id = parseOptionalId(formData)
-  if (id === 'invalid') return { error: 'ID khoảnh khắc không hợp lệ.' }
+  if (id === 'invalid') {
+    return { error: 'ID khoảnh khắc không hợp lệ.', category: 'VALIDATION_ERROR' }
+  }
 
   const title = optionalText(formData, 'title')
   const summary = optionalText(formData, 'summary')
@@ -272,35 +268,43 @@ export async function savePostAction(_prevState: unknown, formData: FormData) {
     updateTag('events')
     await cleanupUnreferencedImages(removedImages)
   } catch (error) {
-    console.error('Failed to save post moment:', error)
-    return { error: errorMessage(error, 'Lỗi khi lưu khoảnh khắc.') }
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'savePostAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 
   redirect('/admin/posts')
 }
 
 export async function deletePostAction(id: number) {
-  const session = await getAdminSession()
-  if (!session.authenticated || !hasContentAccess(session.user)) {
-    return {
-      error:
-        'Bạn không có quyền thực hiện hành động này. Yêu cầu vai trò Content hoặc Quản trị viên.',
-    }
+  const auth = await tryGetContentSession('deletePostAction')
+  if (!auth.ok) return auth.failure
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return { error: 'ID khoảnh khắc không hợp lệ.', category: 'VALIDATION_ERROR' }
   }
-  if (!Number.isSafeInteger(id) || id <= 0) return { error: 'ID khoảnh khắc không hợp lệ.' }
 
   try {
     const existing = await getPostByIdQuery(id)
-    if (!existing) return { error: 'Không tìm thấy khoảnh khắc cần xóa.' }
+    if (!existing) {
+      return { error: 'Không tìm thấy khoảnh khắc cần xóa.', category: 'NOT_FOUND' }
+    }
 
     const deleted = await deletePostQuery(id)
-    if (!deleted) return { error: 'Không tìm thấy khoảnh khắc cần xóa.' }
+    if (!deleted) {
+      return { error: 'Không tìm thấy khoảnh khắc cần xóa.', category: 'NOT_FOUND' }
+    }
 
     updateTag('events')
     await cleanupUnreferencedImages(existing.img_urls ?? [])
     return { success: true }
   } catch (error) {
-    console.error('Failed to delete post moment:', error)
-    return { error: errorMessage(error, 'Lỗi khi xóa khoảnh khắc.') }
+    return actionFailureFromError(error, {
+      layer: 'nextjs-action',
+      actionOrRoute: 'deletePostAction',
+      fallbackCategory: 'INTERNAL_ERROR',
+    })
   }
 }

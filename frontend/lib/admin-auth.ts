@@ -9,6 +9,9 @@ import {
 } from './auth-sso'
 import { getSsoServerSession } from './auth-sso-server'
 import { hasContentAccess } from './enums/roles'
+import { ERROR_MESSAGES } from './errors/catalog'
+import { actionFailureFromError } from './errors/sanitizer'
+import type { ActionFailure } from './errors/types'
 
 /**
  * Thống nhất dùng chung DutAiUserProfile từ hệ thống SSO.
@@ -99,4 +102,54 @@ export async function requireContentSession(): Promise<AdminSession> {
   }
 
   return session
+}
+
+export type ContentSessionResult =
+  | { ok: true; session: AdminSession }
+  | { ok: false; failure: ActionFailure }
+
+/**
+ * Safe guard for Server Actions. Never throws raw errors to the client: upstream
+ * outages become SERVICE_UNAVAILABLE, missing sessions AUTH_EXPIRED, and missing
+ * roles FORBIDDEN, all with friendly Vietnamese copy.
+ */
+export async function tryGetContentSession(actionOrRoute: string): Promise<ContentSessionResult> {
+  try {
+    const session = await getAdminSession()
+
+    if (!session.authenticated || !session.user) {
+      return {
+        ok: false,
+        failure: {
+          error: ERROR_MESSAGES.AUTH_EXPIRED,
+          category: 'AUTH_EXPIRED',
+          retryable: false,
+          requiresReauth: true,
+        },
+      }
+    }
+
+    if (!hasContentAccess(session.user)) {
+      return {
+        ok: false,
+        failure: {
+          error: ERROR_MESSAGES.FORBIDDEN,
+          category: 'FORBIDDEN',
+          retryable: false,
+          requiresReauth: false,
+        },
+      }
+    }
+
+    return { ok: true, session }
+  } catch (error) {
+    return {
+      ok: false,
+      failure: actionFailureFromError(error, {
+        layer: 'nextjs-action',
+        actionOrRoute,
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+      }),
+    }
+  }
 }

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { getProjectsQuery } from '@/lib/db/queries'
 import { db, projects, projectMembers, NewProject } from '@/lib/db'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -12,8 +12,7 @@ export async function GET() {
     const data = await getProjectsQuery()
     return jsonResponse(data)
   } catch (error) {
-    console.error('Failed to get projects:', error)
-    return errorResponse('Failed to fetch projects', 500)
+    return handleRouteError({ error, route: '/api/projects' })
   }
 }
 
@@ -24,7 +23,7 @@ export async function POST(request: NextRequest) {
       body
 
     if (!title) {
-      return errorResponse('Title is required', 400)
+      return errorResponse('Tiêu đề dự án không được để trống.', 400)
     }
 
     const [newProject] = await db
@@ -52,7 +51,6 @@ export async function POST(request: NextRequest) {
 
     return jsonResponse(newProject, 201)
   } catch (error) {
-    console.error('Failed to create project:', error)
-    return errorResponse('Failed to create project', 500)
+    return handleRouteError({ error, route: '/api/projects' })
   }
 }

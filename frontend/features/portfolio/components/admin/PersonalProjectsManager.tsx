@@ -2,6 +2,9 @@
 
 import { useState } from 'react'
 import { Plus, Trash2, Edit3, ExternalLink, Github, Loader2 } from 'lucide-react'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { parseErrorResponse } from '@/lib/errors/client'
+import { SafeUserError, toUserFacingNotice } from '@/lib/errors/sanitizer'
 import type { UserPortfolioProjectModel } from '@/features/users/db/types'
 
 export interface PersonalProjectsManagerProps {
@@ -27,6 +30,7 @@ export default function PersonalProjectsManager({
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
 
   const openAddModal = () => {
     setEditingProject(null)
@@ -79,7 +83,10 @@ export default function PersonalProjectsManager({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         })
-        if (!res.ok) throw new Error('Không thể cập nhật dự án')
+        if (!res.ok) {
+          const notice = await parseErrorResponse(res)
+          throw new SafeUserError({ category: notice.category, message: notice.message })
+        }
       } else {
         // Create
         const res = await fetch('/api/members/me/projects', {
@@ -87,7 +94,10 @@ export default function PersonalProjectsManager({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         })
-        if (!res.ok) throw new Error('Không thể thêm dự án')
+        if (!res.ok) {
+          const notice = await parseErrorResponse(res)
+          throw new SafeUserError({ category: notice.category, message: notice.message })
+        }
       }
 
       setIsModalOpen(false)
@@ -99,8 +109,13 @@ export default function PersonalProjectsManager({
         const list = await updatedRes.json()
         setProjects(list)
       }
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi lưu dự án')
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: 'Không thể lưu dự án lúc này. Vui lòng thử lại sau ít phút.',
+      })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     } finally {
       setIsLoading(false)
     }
@@ -109,16 +124,25 @@ export default function PersonalProjectsManager({
   const handleDelete = async (id: number) => {
     if (!confirm('Bạn có chắc chắn muốn xóa dự án này không?')) return
 
+    setError(null)
+    setRequiresReauth(false)
     try {
       const res = await fetch(`/api/members/me/projects/${id}`, {
         method: 'DELETE',
       })
-      if (res.ok) {
-        setProjects(projects.filter((p) => p.id !== id))
-        onProjectsChanged()
+      if (!res.ok) {
+        const notice = await parseErrorResponse(res)
+        throw new SafeUserError({ category: notice.category, message: notice.message })
       }
+      setProjects(projects.filter((p) => p.id !== id))
+      onProjectsChanged()
     } catch (err) {
-      console.error('Error deleting project:', err)
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: 'Không thể xóa dự án lúc này. Vui lòng thử lại sau ít phút.',
+      })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     }
   }
 
@@ -220,7 +244,13 @@ export default function PersonalProjectsManager({
               {editingProject ? 'Chỉnh sửa dự án' : 'Thêm dự án mới'}
             </h4>
 
-            {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+            {error && (
+              <ErrorNotice
+                message={error}
+                requiresReauth={requiresReauth}
+                className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"
+              />
+            )}
 
             <form onSubmit={handleSave} className="mt-4 space-y-4">
               <div>

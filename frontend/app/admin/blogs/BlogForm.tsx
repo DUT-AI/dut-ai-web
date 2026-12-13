@@ -18,6 +18,8 @@ import NotionZipImportDialog, {
 import BlogCoverImageSection from './components/BlogCoverImageSection'
 import BlogAuthorsSection from './components/BlogAuthorsSection'
 import BlogKeywordsSection from './components/BlogKeywordsSection'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { noticeFromActionResult } from '@/lib/errors/client'
 import type { Blog } from '@/features/blog/db/types'
 import type { Member } from '@/features/users/db/types'
 import type { BlogKeyword } from '@/features/blog/keywords/types'
@@ -30,6 +32,7 @@ interface BlogFormProps {
 
 export default function BlogForm({ initialBlog, authors, keywords }: BlogFormProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [isNotionImportOpen, setIsNotionImportOpen] = useState(false)
   const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null)
@@ -134,6 +137,7 @@ export default function BlogForm({ initialBlog, authors, keywords }: BlogFormPro
 
   const onSubmit = (values: BlogFormValues) => {
     setErrorMessage(null)
+    setRequiresReauth(false)
 
     const formData = new FormData()
     if (initialBlog?.id) {
@@ -152,8 +156,10 @@ export default function BlogForm({ initialBlog, authors, keywords }: BlogFormPro
 
     startTransition(async () => {
       const res = await saveBlogAction(null, formData)
-      if (res?.error) {
-        setErrorMessage(res.error)
+      const notice = noticeFromActionResult(res)
+      if (notice) {
+        setErrorMessage(notice.message)
+        setRequiresReauth(notice.category === 'AUTH_EXPIRED')
       }
     })
   }
@@ -212,11 +218,7 @@ export default function BlogForm({ initialBlog, authors, keywords }: BlogFormPro
         </div>
       </div>
 
-      {errorMessage && (
-        <div className="rounded-2xl border border-red-500/20 bg-red-50/80 p-4 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-          {errorMessage}
-        </div>
-      )}
+      <ErrorNotice message={errorMessage} requiresReauth={requiresReauth} />
 
       {/* Main Metadata Fields */}
       <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/80 p-6 shadow-sm backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-slate-900/80">

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getMemberPortfolioByUsername } from '@/features/users/db/queries'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -13,17 +13,16 @@ export async function GET(
   try {
     const { username } = await params
     if (!username) {
-      return errorResponse('Username parameter is required', 400)
+      return errorResponse('Thiếu thông tin tên người dùng.', 400)
     }
 
     const portfolio = await getMemberPortfolioByUsername(username)
     if (!portfolio || !portfolio.isPublic) {
-      return errorResponse('Member portfolio not found', 404)
+      return errorResponse('Không tìm thấy hồ sơ thành viên bạn yêu cầu.', 404)
     }
 
     return jsonResponse(portfolio)
   } catch (error) {
-    console.error('API Error fetching member portfolio:', error)
-    return errorResponse('Internal server error', 500)
+    return handleRouteError({ error, route: '/api/members/[username]' })
   }
 }

@@ -20,6 +20,9 @@ import {
   PREDEFINED_TOOLSTACK,
 } from '@/features/portfolio/constants/predefined-skills'
 import TechIcon from '@/features/portfolio/components/TechIcons'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { parseErrorResponse } from '@/lib/errors/client'
+import { SafeUserError, toUserFacingNotice } from '@/lib/errors/sanitizer'
 import type { SkillCategory, UserCv } from '@/features/users/db/types'
 
 export interface PortfolioEditFormProps {
@@ -67,6 +70,7 @@ export default function PortfolioEditForm({ initialData, onSaved }: PortfolioEdi
 
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [success, setSuccess] = useState<string | null>(null)
 
   // Username validation helper
@@ -141,16 +145,20 @@ export default function PortfolioEditForm({ initialData, onSaved }: PortfolioEdi
         }),
       })
 
-      const data = await res.json()
-
       if (!res.ok) {
-        throw new Error(data.error || 'Cập nhật hồ sơ thất bại.')
+        const notice = await parseErrorResponse(res)
+        throw new SafeUserError({ category: notice.category, message: notice.message })
       }
 
       setSuccess('Cập nhật hồ sơ thành công!')
       if (onSaved) onSaved()
-    } catch (err: any) {
-      setError(err.message || 'Có lỗi xảy ra, vui lòng thử lại.')
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: 'Không thể lưu hồ sơ lúc này. Vui lòng thử lại sau ít phút.',
+      })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     } finally {
       setIsSaving(false)
     }
@@ -159,10 +167,11 @@ export default function PortfolioEditForm({ initialData, onSaved }: PortfolioEdi
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
       {error && (
-        <div className="flex items-center gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">
-          <AlertCircle className="h-5 w-5 flex-shrink-0" />
-          <span>{error}</span>
-        </div>
+        <ErrorNotice
+          message={error}
+          requiresReauth={requiresReauth}
+          className="flex items-center gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400"
+        />
       )}
 
       {success && (

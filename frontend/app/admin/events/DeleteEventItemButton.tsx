@@ -4,6 +4,9 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { noticeFromActionResult } from '@/lib/errors/client'
+import type { UserFacingErrorNotice } from '@/lib/errors/types'
 import { deletePostAction, deletePublicEventAction } from './actions'
 
 interface DeleteEventItemButtonProps {
@@ -14,20 +17,21 @@ interface DeleteEventItemButtonProps {
 
 export default function DeleteEventItemButton({ id, kind, title }: DeleteEventItemButtonProps) {
   const router = useRouter()
-  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<UserFacingErrorNotice | null>(null)
   const [pending, startTransition] = useTransition()
 
   const handleDelete = () => {
     const label = kind === 'event' ? 'sự kiện' : 'khoảnh khắc'
     if (!window.confirm(`Bạn có chắc muốn xóa ${label} “${title}”?`)) return
 
-    setError(null)
+    setNotice(null)
     startTransition(async () => {
       const result =
         kind === 'event' ? await deletePublicEventAction(id) : await deletePostAction(id)
 
-      if (result.error) {
-        setError(result.error)
+      const failure = noticeFromActionResult(result)
+      if (failure) {
+        setNotice(failure)
         return
       }
       router.refresh()
@@ -51,7 +55,13 @@ export default function DeleteEventItemButton({ id, kind, title }: DeleteEventIt
         )}
         <span>{pending ? 'Đang xóa...' : 'Xóa'}</span>
       </Button>
-      {error && <span className="max-w-48 text-right text-xs text-red-600">{error}</span>}
+      {notice && (
+        <ErrorNotice
+          message={notice.message}
+          requiresReauth={notice.requiresReauth}
+          className="max-w-56 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-right text-xs text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400"
+        />
+      )}
     </div>
   )
 }

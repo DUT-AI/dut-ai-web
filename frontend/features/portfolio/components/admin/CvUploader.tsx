@@ -2,6 +2,9 @@
 
 import { useState, useRef } from 'react'
 import { UploadCloud, FileText, Trash2, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
+import ErrorNotice from '@/components/errors/ErrorNotice'
+import { parseErrorResponse } from '@/lib/errors/client'
+import { SafeUserError, toUserFacingNotice } from '@/lib/errors/sanitizer'
 
 export interface CvUploaderProps {
   initialCvUrl?: string | null
@@ -30,6 +33,7 @@ export default function CvUploader({
   const [isUploading, setIsUploading] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [requiresReauth, setRequiresReauth] = useState(false)
   const [success, setSuccess] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -60,19 +64,25 @@ export default function CvUploader({
         body: formData,
       })
 
-      const data = await res.json()
-
       if (!res.ok) {
-        throw new Error(data.error || 'Tải lên thất bại')
+        const notice = await parseErrorResponse(res)
+        throw new SafeUserError({ category: notice.category, message: notice.message })
       }
+
+      const data = await res.json()
 
       setCvUrl(data.data.file_url)
       setFileName(data.data.file_name)
       setFileSize(data.data.file_size)
       onCvUpdated(data.data)
       setSuccess('Tải lên CV thành công!')
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi tải lên CV')
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: 'Không thể tải tệp CV lên lúc này. Vui lòng thử lại sau ít phút.',
+      })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     } finally {
       setIsUploading(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -92,8 +102,8 @@ export default function CvUploader({
       })
 
       if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error || 'Xóa CV thất bại')
+        const notice = await parseErrorResponse(res)
+        throw new SafeUserError({ category: notice.category, message: notice.message })
       }
 
       setCvUrl(null)
@@ -101,8 +111,13 @@ export default function CvUploader({
       setFileSize(null)
       onCvUpdated(null)
       setSuccess('Đã xóa CV thành công')
-    } catch (err: any) {
-      setError(err.message || 'Lỗi khi xóa CV')
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: 'Không thể xóa tệp CV lúc này. Vui lòng thử lại sau ít phút.',
+      })
+      setError(notice.message)
+      setRequiresReauth(notice.category === 'AUTH_EXPIRED')
     } finally {
       setIsDeleting(false)
     }
@@ -116,10 +131,11 @@ export default function CvUploader({
       </p>
 
       {error && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          <span>{error}</span>
-        </div>
+        <ErrorNotice
+          message={error}
+          requiresReauth={requiresReauth}
+          className="mt-4 flex items-center gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400"
+        />
       )}
 
       {success && (

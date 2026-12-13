@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { incrementBlogViewsQuery } from '@/lib/db/queries'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -13,17 +13,16 @@ export async function POST(request: NextRequest) {
     const slug = body.slug ? String(body.slug) : undefined
 
     if (!id && !slug) {
-      return errorResponse('Missing blog id or slug', 400)
+      return errorResponse('Thiếu thông tin bài viết cần cập nhật.', 400)
     }
 
     const views = await incrementBlogViewsQuery({ id, slug })
     if (views === null) {
-      return errorResponse('Blog not found', 404)
+      return errorResponse('Không tìm thấy bài viết bạn yêu cầu.', 404)
     }
 
     return jsonResponse({ success: true, views })
   } catch (error) {
-    console.error('Failed to increment blog views:', error)
-    return errorResponse('Failed to increment views', 500)
+    return handleRouteError({ error, route: '/api/blogs/views' })
   }
 }

@@ -5,6 +5,9 @@ import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@
 import { Button } from '@/components/ui/button'
 import { UploadCloud, FileArchive, Loader2, X, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { parseErrorResponse, toastOptionsForNotice } from '@/lib/errors/client'
+import { toUserFacingNotice } from '@/lib/errors/sanitizer'
+import { ERROR_COPY } from '@/lib/errors/catalog'
 
 export interface NotionImportSuccessPayload {
   title: string
@@ -108,17 +111,28 @@ export default function NotionZipImportDialog({
       const formData = new FormData()
       formData.append('file', file)
 
-      setStatusMessage('Đang giải nén nội dung Markdown và tải ảnh lên MinIO...')
+      setStatusMessage('Đang giải nén nội dung Markdown và tải ảnh lên...')
 
       const res = await fetch('/api/admin/blogs/import-notion', {
         method: 'POST',
         body: formData,
       })
 
+      if (!res.ok) {
+        const notice = await parseErrorResponse(res)
+        setErrorMessage(notice.message)
+        return
+      }
+
       const data = await res.json()
 
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Quá trình nhập từ ZIP Notion thất bại.')
+      if (!data.success) {
+        const notice = toUserFacingNotice(new Error(data.error), {
+          fallbackCategory: 'INTERNAL_ERROR',
+          safeMessage: ERROR_COPY.importUnavailable,
+        })
+        setErrorMessage(notice.message)
+        return
       }
 
       toast.success(
@@ -145,9 +159,12 @@ export default function NotionZipImportDialog({
       })
 
       handleClose()
-    } catch (err: any) {
-      console.error('Import Notion ZIP failed:', err)
-      setErrorMessage(err.message || 'Có lỗi xảy ra khi xử lý tệp ZIP.')
+    } catch (err) {
+      const notice = toUserFacingNotice(err, {
+        fallbackCategory: 'SERVICE_UNAVAILABLE',
+        safeMessage: ERROR_COPY.importUnavailable,
+      })
+      setErrorMessage(notice.message)
     } finally {
       setIsProcessing(false)
       setStatusMessage('')
@@ -213,8 +230,8 @@ export default function NotionZipImportDialog({
                 <div className="mt-5 space-y-4">
                   <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                     Tải lên gói xuất <strong>Markdown & CSV</strong> từ Notion. Hệ thống sẽ tự động
-                    trích xuất nội dung, tải toàn bộ hình ảnh lên MinIO và thay thế đường dẫn tương
-                    ứng trong bài viết.
+                    trích xuất nội dung, tải toàn bộ hình ảnh lên máy chủ và thay thế đường dẫn
+                    tương ứng trong bài viết.
                   </p>
 
                   {isOverwriteMode && (

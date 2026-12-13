@@ -5,6 +5,8 @@ import { Search, Plus, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BlogKeyword } from '@/features/blog/keywords/types'
 import { createKeywordInlineAction } from '../actions'
+import { noticeFromActionResult, toastOptionsForNotice } from '@/lib/errors/client'
+import { toUserFacingNotice } from '@/lib/errors/sanitizer'
 
 interface BlogKeywordsSectionProps {
   keywords: BlogKeyword[]
@@ -49,11 +51,12 @@ export default function BlogKeywordsSection({
     setIsCreatingKeyword(true)
     try {
       const res = await createKeywordInlineAction(cleanKeywordSearch)
-      if (res?.error) {
-        toast.error(res.error)
+      const notice = noticeFromActionResult(res)
+      if (notice) {
+        toast.error(notice.message, toastOptionsForNotice(notice))
         return
       }
-      if (res?.data) {
+      if (res && 'data' in res && res.data) {
         const newKw = res.data
         setKeywordList((prev) => [newKw, ...prev])
         if (!selectedKeywords.includes(newKw.id)) {
@@ -62,8 +65,9 @@ export default function BlogKeywordsSection({
         setKeywordSearch('')
         toast.success(`Đã tạo và chọn từ khóa "${newKw.keyword_name}"`)
       }
-    } catch {
-      toast.error('Có lỗi xảy ra khi tạo từ khóa mới.')
+    } catch (err) {
+      const notice = toUserFacingNotice(err, { fallbackCategory: 'INTERNAL_ERROR' })
+      toast.error(notice.message, toastOptionsForNotice(notice))
     } finally {
       setIsCreatingKeyword(false)
     }

@@ -1,9 +1,10 @@
 import { getProjectsQuery } from '@/features/projects/db/queries'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Plus, Edit2, Trash2, ExternalLink, Users, Code, Video } from 'lucide-react'
+import { Plus, Edit2, ExternalLink, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import AdminDeleteButton from '@/components/errors/AdminDeleteButton'
 import { deleteProjectAction } from './actions'
 import type { Project } from '@/features/projects/db/types'
 
@@ -145,17 +146,10 @@ export default async function AdminProjectsListPage() {
                         </Button>
                       </Link>
 
-                      <form action={deleteProjectAction.bind(null, proj.id)}>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="h-8 gap-1 text-xs"
-                          type="submit"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Xóa</span>
-                        </Button>
-                      </form>
+                      <AdminDeleteButton
+                        action={deleteProjectAction.bind(null, proj.id)}
+                        confirmMessage={`Bạn có chắc muốn xóa dự án “${proj.title}”?`}
+                      />
                     </div>
                   </td>
                 </tr>

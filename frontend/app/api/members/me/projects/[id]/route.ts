@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { getAdminSession } from '@/lib/admin-auth'
-import { jsonResponse, errorResponse, corsHeaders } from '@/lib/cors'
+import { jsonResponse, errorResponse, corsHeaders, handleRouteError } from '@/lib/cors'
 import { updatePersonalProjectQuery, deletePersonalProjectQuery } from '@/features/users/db/queries'
 
 export async function OPTIONS() {
@@ -22,13 +22,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const session = await getAdminSession()
     if (!session.authenticated || !session.user?.id) {
-      return errorResponse('Unauthorized', 401)
+      return errorResponse(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+        401
+      )
     }
 
     const { id } = await params
     const projectId = Number(id)
     if (isNaN(projectId)) {
-      return errorResponse('Invalid project ID', 400)
+      return errorResponse('Mã dự án không hợp lệ.', 400)
     }
 
     const userId = Number(session.user.id)
@@ -56,8 +59,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     return jsonResponse(updated)
   } catch (error) {
-    console.error('Error in PUT /api/members/me/projects/[id]:', error)
-    return errorResponse('Internal server error', 500)
+    return handleRouteError({ error, route: '/api/members/me/projects/[id]' })
   }
 }
 
@@ -68,13 +70,16 @@ export async function DELETE(
   try {
     const session = await getAdminSession()
     if (!session.authenticated || !session.user?.id) {
-      return errorResponse('Unauthorized', 401)
+      return errorResponse(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+        401
+      )
     }
 
     const { id } = await params
     const projectId = Number(id)
     if (isNaN(projectId)) {
-      return errorResponse('Invalid project ID', 400)
+      return errorResponse('Mã dự án không hợp lệ.', 400)
     }
 
     const userId = Number(session.user.id)
@@ -86,7 +91,6 @@ export async function DELETE(
 
     return jsonResponse({ success: true, message: 'Đã xóa dự án thành công' })
   } catch (error) {
-    console.error('Error in DELETE /api/members/me/projects/[id]:', error)
-    return errorResponse('Internal server error', 500)
+    return handleRouteError({ error, route: '/api/members/me/projects/[id]' })
   }
 }

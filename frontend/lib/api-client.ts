@@ -29,6 +29,14 @@ import type { HomePageData } from '@/lib/db/features/homepage/types'
 
 // ── Client Fetch Helper ────────────────────────────────────────────────────
 
+import { ERROR_MESSAGES } from '@/lib/errors/catalog'
+import {
+  createDiagnosticErrorRecord,
+  httpStatusToCategory,
+  logDiagnosticError,
+  SafeUserError,
+} from '@/lib/errors/sanitizer'
+
 const BASE =
   typeof window !== 'undefined' ? '' : process.env.INTERNAL_API_URL || 'http://localhost:3000'
 
@@ -37,12 +45,46 @@ async function apiFetch<T>(
   options?: RequestInit & { revalidate?: number }
 ): Promise<T> {
   const { revalidate = 300, ...fetchOptions } = options ?? {}
-  const res = await fetch(`${BASE}/api${path}`, {
-    ...fetchOptions,
-    next: { revalidate },
-  })
+  const layer = typeof window === 'undefined' ? 'nextjs-ssr' : 'nextjs-api'
+
+  let res: Response
+  try {
+    res = await fetch(`${BASE}/api${path}`, {
+      ...fetchOptions,
+      next: { revalidate },
+    })
+  } catch (error) {
+    logDiagnosticError(
+      createDiagnosticErrorRecord({
+        layer,
+        actionOrRoute: `apiFetch(${path})`,
+        category: 'SERVICE_UNAVAILABLE',
+        error,
+      })
+    )
+    throw new SafeUserError({
+      category: 'SERVICE_UNAVAILABLE',
+      message: ERROR_MESSAGES.SERVICE_UNAVAILABLE,
+      originalError: error,
+    })
+  }
+
   if (!res.ok) {
-    throw new Error(`API ${path} failed: ${res.status} ${res.statusText}`)
+    const category = httpStatusToCategory(res.status)
+    const rawError = new Error(`API ${path} failed: ${res.status} ${res.statusText}`)
+    logDiagnosticError(
+      createDiagnosticErrorRecord({
+        layer,
+        actionOrRoute: `apiFetch(${path})`,
+        category,
+        error: rawError,
+      })
+    )
+    throw new SafeUserError({
+      category,
+      message: ERROR_MESSAGES[category],
+      originalError: rawError,
+    })
   }
   return res.json() as Promise<T>
 }

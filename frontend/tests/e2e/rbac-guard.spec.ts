@@ -6,19 +6,25 @@ test.describe('RBAC Route Partitioning & Guard Enforcement', () => {
     await clearAuthCookies(context)
   })
 
-  test('Unauthenticated visitor navigating to /admin is redirected to /admin/login', async ({ page }) => {
+  test('Unauthenticated visitor navigating to /admin is redirected to /admin/login', async ({
+    page,
+  }) => {
     await page.goto('/admin')
     await page.waitForURL('**/admin/login**')
     expect(page.url()).toContain('/admin/login')
   })
 
-  test('Unauthenticated visitor navigating to /admin/blogs is redirected to /admin/login', async ({ page }) => {
+  test('Unauthenticated visitor navigating to /admin/blogs is redirected to /admin/login', async ({
+    page,
+  }) => {
     await page.goto('/admin/blogs')
     await page.waitForURL('**/admin/login**')
     expect(page.url()).toContain('/admin/login')
   })
 
-  test('Unauthenticated visitor navigating to /admin/portfolio is redirected to /admin/login', async ({ page }) => {
+  test('Unauthenticated visitor navigating to /admin/portfolio is redirected to /admin/login', async ({
+    page,
+  }) => {
     await page.goto('/admin/portfolio')
     await page.waitForURL('**/admin/login**')
     expect(page.url()).toContain('/admin/login')
