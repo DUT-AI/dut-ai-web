@@ -169,10 +169,13 @@ export async function getManageUsers(options: { forceRefresh?: boolean } = {}): 
   } catch (error) {
     const stale = await readRedis(STALE_CACHE_KEY)
     if (stale) {
-      console.warn('Using stale Manage users cache after refresh failure')
+      console.warn('Using stale Manage users cache after refresh failure:', error)
       return stale
     }
-    if (memoryCache) return memoryCache.users
+    if (memoryCache) {
+      console.warn('Using stale in-memory Manage users cache after refresh failure:', error)
+      return memoryCache.users
+    }
     throw error
   }
 }
