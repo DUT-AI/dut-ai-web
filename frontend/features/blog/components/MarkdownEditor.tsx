@@ -41,7 +41,11 @@ import MermaidBlock from './MermaidBlock'
 import rehypeMermaid from '../lib/rehype-mermaid'
 
 const previewRemarkPlugins = [remarkGfm, remarkMath]
-const previewRehypePlugins = [rehypeSlug, rehypeKatex, rehypeMermaid]
+const previewRehypePlugins: React.ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [
+  rehypeSlug,
+  [rehypeKatex, { strict: false }],
+  rehypeMermaid,
+]
 
 const previewComponents = {
   a: ({ href, children, ...props }: any) => {

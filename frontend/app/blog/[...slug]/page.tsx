@@ -156,7 +156,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
         rehypePlugins: [
           rehypeSlug,
           [rehypeAutolinkHeadings],
-          rehypeKatex,
+          [rehypeKatex, { strict: false }],
           rehypeMermaid,
           [rehypePrettyCode as any, prettyCodeOptions],
         ],
