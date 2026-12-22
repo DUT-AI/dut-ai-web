@@ -1,7 +1,7 @@
 # ---------------------
 # Dependencies stage
 # ---------------------
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 
 WORKDIR /app
 
@@ -14,14 +14,12 @@ RUN npm install --legacy-peer-deps
 # ---------------------
 # Build stage
 # ---------------------
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Copy source code first, including .env from parent directory
-# Since context is ./ (root), we can copy frontend and .env
+# Runtime secrets are supplied by Compose, never copied into the image.
 COPY frontend ./
-COPY .env ./
 
 # Then overlay node_modules from deps stage
 COPY --from=deps /app/node_modules ./node_modules
@@ -29,14 +27,14 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/package-lock.json ./package-lock.json
 
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV INTERNAL_API_URL=https://dut-ai-web-api.dutai.site/api/v1
+ENV INTERNAL_API_URL=http://localhost:3000
 
 RUN npm run build
 
 # ---------------------
 # Production stage
 # ---------------------
-FROM node:20-alpine AS production
+FROM node:22-alpine AS production
 
 WORKDIR /app
 

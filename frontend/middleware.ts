@@ -7,6 +7,17 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const token = request.cookies.get('access_token')?.value
 
+  if (pathname === '/_next/image') {
+    try {
+      const source = new URL(request.nextUrl.searchParams.get('url') || '', request.url)
+      if (decodeURIComponent(source.pathname).startsWith('/api/storage/')) {
+        return new NextResponse(null, { status: 400 })
+      }
+    } catch {
+      return new NextResponse(null, { status: 400 })
+    }
+  }
+
   // 1. Bypass static files, Next.js internal assets, and public APIs
   const isStaticOrInternal =
     pathname.startsWith('/_next') ||
@@ -72,5 +83,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|favicon.ico).*)'],
 }

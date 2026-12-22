@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { Upload, X, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 

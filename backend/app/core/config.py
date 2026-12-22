@@ -1,5 +1,6 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -18,11 +19,14 @@ class Settings(BaseSettings):
     DUT_MANAGER_API_KEY: str = ""
 
     # MinIO
-    MINIO_ENDPOINT: str = "minio.dutai.site"
+    MINIO_ENDPOINT: str = "https://s3.dutai.io.vn"
     MINIO_ACCESS_KEY: str = ""
     MINIO_SECRET_KEY: str = ""
-    MINIO_BUCKET_NAME: str = "dut-ai-manager-prod"
+    MINIO_BUCKET_NAME: str = "web-clb-dev"
     MINIO_SECURE: bool = True
+    MINIO_REGION: str = "us-east-1"
+    MINIO_PUBLIC_URL: str = "https://s3.dutai.io.vn"
+    MINIO_PROXY_URL: str = "/api/storage"
 
     @property
     def DATABASE_URL(self) -> str:

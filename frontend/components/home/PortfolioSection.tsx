@@ -1,5 +1,5 @@
 import ButtonLink from '@/components/common/ButtonLink'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import type { Project } from 'app/api-client'
 import Heading from './Heading'
 

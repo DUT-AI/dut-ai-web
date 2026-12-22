@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { BookOpen, Layers3, UsersRound } from 'lucide-react'
 import type {
   GenerationAlbum as GenerationAlbumData,

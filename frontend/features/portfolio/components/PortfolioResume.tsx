@@ -37,7 +37,9 @@ export default function PortfolioResume({ cvUrl }: PortfolioResumeProps) {
     )
   }
 
-  const googleDocsViewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(cvUrl)}&embedded=true`
+  const googleDocsViewerUrl = cvUrl.startsWith('/api/storage/')
+    ? null
+    : `https://docs.google.com/viewer?url=${encodeURIComponent(cvUrl)}&embedded=true`
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 15, 140))
   const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 15, 80))
@@ -118,12 +120,16 @@ export default function PortfolioResume({ cvUrl }: PortfolioResumeProps) {
                 className="h-[700px] w-full rounded-lg border border-slate-800/60 bg-white shadow-2xl sm:h-[900px]"
                 onError={() => setLoadError(true)}
               />
-            ) : (
+            ) : googleDocsViewerUrl ? (
               <iframe
                 src={googleDocsViewerUrl}
                 title="CV Document Fallback"
                 className="h-[700px] w-full rounded-lg border border-slate-800/60 bg-white shadow-2xl sm:h-[900px]"
               />
+            ) : (
+              <p className="p-8 text-center text-slate-400">
+                Không thể xem trước CV. Vui lòng mở tab mới hoặc tải tệp xuống.
+              </p>
             )}
           </div>
         </div>

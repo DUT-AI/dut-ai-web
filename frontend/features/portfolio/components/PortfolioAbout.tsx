@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import TechIcon from './TechIcons'
 import PortfolioGithubCalendar from './GithubCalendar'
 import type { SkillCategory } from '@/features/users/db/types'

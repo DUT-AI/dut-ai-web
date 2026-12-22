@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 
 // ── Modern Animated Photo Skeleton ──────────────────────────────────────────
 export const PhotoSkeleton = ({ bg }: { bg: string }) => (

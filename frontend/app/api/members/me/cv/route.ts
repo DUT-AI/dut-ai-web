@@ -40,7 +40,13 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(arrayBuffer)
 
     // Upload to MinIO under 'resumes' folder
-    const { url } = await uploadToMinIO(buffer, file.name, 'application/pdf', 'resumes')
+    const { url } = await uploadToMinIO(
+      buffer,
+      file.name,
+      'application/pdf',
+      'resumes',
+      String(userId)
+    )
 
     await upsertMemberPortfolioQuery(userId, {
       cv_file_url: url,

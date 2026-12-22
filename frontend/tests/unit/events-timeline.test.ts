@@ -21,6 +21,10 @@ test('parseImageUrls extracts clean URLs from arrays, strings or JSON lists', ()
   assert.deepEqual(parseImageUrls(null), [])
   assert.deepEqual(parseImageUrls(undefined), [])
   assert.deepEqual(parseImageUrls(''), [])
+  assert.deepEqual(
+    parseImageUrls('["/api/storage/ssd/posts/a.jpg","/api/storage/ssd/posts/b.jpg"]'),
+    ['/api/storage/ssd/posts/a.jpg', '/api/storage/ssd/posts/b.jpg']
+  )
 })
 
 test('parseEventDate attaches UTC+07 timezone to raw wall-clock timestamps', () => {

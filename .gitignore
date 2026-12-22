@@ -68,6 +68,7 @@ yarn-error.log*
 .coverage
 htmlcov/
 .pytest_cache/
+.ruff_cache/
 coverage/
 .nyc_output/
 
@@ -79,6 +80,7 @@ coverage/
 .agents
 # Local database backups
 .agent/db-backups/
+output/s3-migration/
 
 
 /frontend/.codex-meta-preview-proxy.mjs

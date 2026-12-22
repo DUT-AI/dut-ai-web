@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import Link from 'next/link'
 import { X, ExternalLink } from 'lucide-react'
 import type { GenerationMember } from '@/features/generations/db/types'

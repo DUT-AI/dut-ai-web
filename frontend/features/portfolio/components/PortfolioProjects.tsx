@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { Github, Globe, Sparkles, FolderGit2 } from 'lucide-react'
 import type { UnifiedProject } from '@/features/users/db/types'
 

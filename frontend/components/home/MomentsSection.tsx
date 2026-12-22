@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import SparkleIcon from '@/components/common/SparkleIcon'
 import ButtonLink from '@/components/common/ButtonLink'
 import type { Post } from 'app/api-client'

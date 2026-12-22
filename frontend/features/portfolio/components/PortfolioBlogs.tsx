@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import Link from 'next/link'
 import { BookOpen, Calendar, Eye, ArrowUpRight, FileText } from 'lucide-react'
 import type { MemberPortfolioBlog } from '@/features/users/db/types'

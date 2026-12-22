@@ -5,7 +5,7 @@ import {
 import type { Project } from '@/features/projects/db/types'
 import type { Member } from '@/features/users/db/types'
 import { absoluteUrl, genPageMetadata, serializeJsonLd } from 'app/seo'
-import NextImage from 'next/image'
+import NextImage from '@/components/common/Image'
 import ProjectsClient from './ProjectsClient'
 import Footer from '@/components/layout/Footer'
 import { notFound } from 'next/navigation'
