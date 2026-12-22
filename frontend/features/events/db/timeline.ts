@@ -7,8 +7,7 @@ export function parseImageUrls(urls: string[] | string | undefined | null): stri
   return values.flatMap((value) => {
     if (typeof value !== 'string') return []
     const trimmed = value.trim()
-    if (/^https?:\/\//i.test(trimmed)) return [trimmed]
-    return trimmed.match(/https?:\/\/[^'" ,\]]+/gi) ?? []
+    return trimmed.match(/(?:https?:\/\/|\/api\/storage\/)[^'" ,\]]+/gi) ?? []
   })
 }
 

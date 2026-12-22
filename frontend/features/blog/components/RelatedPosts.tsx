@@ -6,7 +6,7 @@ import { slug } from 'github-slugger'
 import { formatDate } from 'pliny/utils/formatDate'
 import siteMetadata from '@/data/siteMetadata'
 import type { Blog } from 'app/api-client'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { getBlogThumbnailPath } from '@/lib/blog-thumbnail-url'
 
 interface RelatedPostsProps {

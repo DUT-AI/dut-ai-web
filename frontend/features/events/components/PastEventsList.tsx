@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { usePathname } from 'next/navigation'
 import Link from '@/components/common/Link'
 import siteMetadata from '@/data/siteMetadata'

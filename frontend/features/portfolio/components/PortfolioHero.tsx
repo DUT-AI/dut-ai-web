@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import Tilt from 'react-parallax-tilt'
 import Typewriter from 'typewriter-effect'
 import { useIsMounted } from '@/lib/hooks/useIsMounted'

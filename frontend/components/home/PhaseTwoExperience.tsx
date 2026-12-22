@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useRef } from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { LazyMotion, domAnimation, useScroll, useTransform, m, MotionValue } from 'motion/react'
 import { ArrowUpRight } from 'lucide-react'
 

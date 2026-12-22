@@ -15,6 +15,7 @@ import {
 } from '@/features/events/db/queries'
 import { tryGetContentSession } from '@/lib/admin-auth'
 import { deleteEventImageFromMinIO } from '@/lib/minio'
+import { isStorageObjectUrl } from '@/lib/storage-keys'
 import { actionFailureFromError, redactSensitive } from '@/lib/errors/sanitizer'
 
 function optionalText(formData: FormData, name: string): string | null {
@@ -116,7 +117,9 @@ export async function savePublicEventAction(_prevState: unknown, formData: FormD
     ['Link đăng ký', registerLink],
     ['Link Facebook', facebookUrl],
   ] as const) {
-    if (value && !isHttpUrl(value)) return { error: `${label} phải là URL HTTP/HTTPS hợp lệ.` }
+    if (value && !isHttpUrl(value) && !(label === 'URL ảnh' && isStorageObjectUrl(value))) {
+      return { error: `${label} phải là URL HTTP/HTTPS hợp lệ.` }
+    }
     if (value && value.length > 1000) return { error: `${label} không được vượt quá 1000 ký tự.` }
   }
 
@@ -231,7 +234,7 @@ export async function savePostAction(_prevState: unknown, formData: FormData) {
   if (facebookUrl && (!isHttpUrl(facebookUrl) || facebookUrl.length > 1000)) {
     return { error: 'Link Facebook phải là URL HTTP/HTTPS hợp lệ và không quá 1000 ký tự.' }
   }
-  if (imgUrls.some((url) => !isHttpUrl(url))) {
+  if (imgUrls.some((url) => !isHttpUrl(url) && !isStorageObjectUrl(url))) {
     return { error: 'Mỗi URL ảnh phải là URL HTTP/HTTPS hợp lệ.' }
   }
 

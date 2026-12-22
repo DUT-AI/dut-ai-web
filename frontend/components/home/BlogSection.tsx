@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import Link from '@/components/common/Link'
 import SparkleIcon from '@/components/common/SparkleIcon'
 import ButtonLink from '@/components/common/ButtonLink'

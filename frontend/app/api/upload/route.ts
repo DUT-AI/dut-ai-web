@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
       buffer,
       file.name,
       file.type || 'application/octet-stream',
-      folder
+      folder,
+      session.user?.id?.toString()
     )
 
     return NextResponse.json({

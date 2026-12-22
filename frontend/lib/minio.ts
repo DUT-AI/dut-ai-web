@@ -1,15 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
+import { isValidStorageKey, storageObjectUrl, toStorageKey } from './storage-keys'
 
 const EVENT_IMAGE_FOLDERS = new Set(['events', 'moments'])
 
 function getBucketName() {
-  return process.env.MINIO_BUCKET_NAME || 'dut-ai-manager-prod'
+  return process.env.MINIO_BUCKET_NAME || 'web-clb-dev'
 }
 
 function getPublicBaseUrl() {
-  const endpoint = process.env.MINIO_ENDPOINT || 'minio.dutai.site'
-  const secure = process.env.MINIO_SECURE !== 'false'
+  const endpoint = process.env.MINIO_ENDPOINT || 'https://s3.dutai.io.vn'
+  const secure = process.env.MINIO_SECURE?.toLowerCase() !== 'false'
   const protocol = secure ? 'https' : 'http'
   const fallback = endpoint.startsWith('http') ? endpoint : `${protocol}://${endpoint}`
   return (process.env.MINIO_PUBLIC_URL || fallback).replace(/\/$/, '')
@@ -18,14 +24,16 @@ function getPublicBaseUrl() {
 let cachedS3Client: { key: string; client: S3Client } | null = null
 
 function getS3Client() {
-  const endpoint = process.env.MINIO_ENDPOINT || 'minio.dutai.site'
+  const endpoint = process.env.MINIO_ENDPOINT || 'https://s3.dutai.io.vn'
   const accessKeyId = process.env.MINIO_ACCESS_KEY || ''
   const secretAccessKey = process.env.MINIO_SECRET_KEY || ''
-  const secure = process.env.MINIO_SECURE !== 'false'
+  const secure = process.env.MINIO_SECURE?.toLowerCase() !== 'false'
+  const region = process.env.MINIO_REGION || 'us-east-1'
+  if (!accessKeyId || !secretAccessKey) throw new Error('Storage credentials are required')
 
   const protocol = secure ? 'https' : 'http'
   const fullEndpoint = endpoint.startsWith('http') ? endpoint : `${protocol}://${endpoint}`
-  const cacheKey = `${fullEndpoint}|${accessKeyId}|${secretAccessKey}`
+  const cacheKey = `${fullEndpoint}|${region}|${accessKeyId}|${secretAccessKey}`
 
   if (cachedS3Client && cachedS3Client.key === cacheKey) {
     return cachedS3Client.client
@@ -33,13 +41,14 @@ function getS3Client() {
 
   const client = new S3Client({
     endpoint: fullEndpoint,
-    region: 'us-east-1',
+    region,
     credentials: {
       accessKeyId,
       secretAccessKey,
     },
     forcePathStyle: true,
     maxAttempts: 3,
+    customUserAgent: 'DUT-AI-Web/1.0',
   })
 
   cachedS3Client = { key: cacheKey, client }
@@ -75,35 +84,49 @@ export async function uploadToMinIO(
   fileBuffer: Buffer,
   fileName: string,
   contentType: string,
-  folder = 'uploads'
+  folder = 'uploads',
+  ownerId?: string
 ): Promise<{ url: string; key: string }> {
   const bucketName = getBucketName()
   const s3 = getS3Client()
 
   const safeFolder = /^[a-z0-9][a-z0-9/_-]*$/i.test(folder) ? folder : 'uploads'
   const cleanName = fileName.replace(/[^a-zA-Z0-9.-]/g, '_') || 'image'
-  const key = `${safeFolder}/${randomUUID()}-${cleanName}`
+  const key = toStorageKey(`${safeFolder}/${randomUUID()}-${cleanName}`, contentType)
 
   const command = new PutObjectCommand({
     Bucket: bucketName,
     Key: key,
     Body: fileBuffer,
     ContentType: contentType,
+    Metadata: ownerId ? { 'owner-id': ownerId } : undefined,
   })
 
   await sendWithRetry(s3, command)
 
-  const encodedKey = key.split('/').map(encodeURIComponent).join('/')
-  const publicUrl = `${getPublicBaseUrl()}/${encodeURIComponent(bucketName)}/${encodedKey}`
-
   return {
-    url: publicUrl,
+    url: storageObjectUrl(key),
     key,
   }
 }
 
 function getManagedEventImageKey(url: string): string | null {
   try {
+    const proxyBase = new URL(storageObjectUrl(''), 'http://storage.local')
+    const proxyUrl = new URL(url, 'http://storage.local')
+    if (proxyUrl.origin === proxyBase.origin && proxyUrl.pathname.startsWith(proxyBase.pathname)) {
+      const key = proxyUrl.pathname
+        .slice(proxyBase.pathname.length)
+        .split('/')
+        .map(decodeURIComponent)
+        .join('/')
+      const [tier, folder] = key.split('/')
+      return isValidStorageKey(key) &&
+        ['ssd', 'hdd'].includes(tier) &&
+        EVENT_IMAGE_FOLDERS.has(folder)
+        ? key
+        : null
+    }
     const publicBase = new URL(`${getPublicBaseUrl()}/`)
     const objectUrl = new URL(url)
     if (objectUrl.origin !== publicBase.origin) return null
@@ -114,11 +137,23 @@ function getManagedEventImageKey(url: string): string | null {
 
     const encodedKey = objectUrl.pathname.slice(bucketPrefix.length)
     const key = encodedKey.split('/').map(decodeURIComponent).join('/')
-    const [folder] = key.split('/')
-    return EVENT_IMAGE_FOLDERS.has(folder) ? key : null
+    const parts = key.split('/')
+    const folder = ['ssd', 'hdd'].includes(parts[0]) ? parts[1] : parts[0]
+    return isValidStorageKey(key) && EVENT_IMAGE_FOLDERS.has(folder) ? key : null
   } catch {
     return null
   }
+}
+
+export async function getFileFromMinIO(key: string, range?: string) {
+  if (!isValidStorageKey(key) || !/^(ssd|hdd)\//.test(key)) throw new Error('Invalid object key')
+  return getS3Client().send(
+    new GetObjectCommand({
+      Bucket: getBucketName(),
+      Key: key,
+      Range: range,
+    })
+  )
 }
 
 export async function deleteFileFromMinIO(key: string): Promise<boolean> {

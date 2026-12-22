@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Project } from '@/lib/api-client'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { buildProjectPath } from '@/app/projects/project-route'
 
 export default function ProjectCard({ project }: { project: Project }) {

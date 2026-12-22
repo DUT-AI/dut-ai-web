@@ -13,10 +13,10 @@ const ContentSecurityPolicy = `
   script-src 'self' 'unsafe-eval' 'unsafe-inline' giscus.app analytics.umami.is static.cloudflareinsights.com workspace.dutai.io.vn;
   style-src 'self' 'unsafe-inline';
   img-src * blob: data:;
-  media-src *.s3.amazonaws.com;
+  media-src 'self' blob: *.s3.amazonaws.com s3.dutai.io.vn;
   connect-src *;
   font-src 'self';
-  frame-src giscus.app minio.dutai.site docs.google.com;
+  frame-src 'self' giscus.app minio.dutai.site docs.google.com;
 `
 
 const securityHeaders = [
@@ -120,6 +120,13 @@ module.exports = () => {
         {
           source: '/(.*)',
           headers: securityHeaders,
+        },
+        {
+          source: '/api/storage/:path*',
+          headers: [
+            { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+            { key: 'Content-Security-Policy', value: "default-src 'none'; frame-ancestors 'self'" },
+          ],
         },
       ]
     },

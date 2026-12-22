@@ -1,6 +1,6 @@
 import Link from '@/components/common/Link'
 import SparkleIcon from '@/components/common/SparkleIcon'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import StatCounter from '@/components/home/StatCounter'
 
 const Mascot = () => {

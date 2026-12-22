@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import Link from '@/components/common/Link'
 import type { PublicEvent } from 'app/api-client'
 import { parseEventDate } from '@/features/events/db/timeline'

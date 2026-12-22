@@ -1,6 +1,6 @@
 import Link from '@/components/common/Link'
 import siteMetadata from '@/data/siteMetadata'
-import NextImage from 'next/image'
+import NextImage from '@/components/common/Image'
 
 export default function Footer() {
   return (

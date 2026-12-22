@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import Image from 'next/image'
+import Image from '@/components/common/Image'
 import { Search } from 'lucide-react'
 import type { Member } from '@/features/users/db/types'
 
